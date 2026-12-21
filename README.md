@@ -5,7 +5,7 @@ ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pa
 osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
-- Harvakseltaan nousee raketti, joka räjähtää sydämeksi.
+- Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
   suuri kultavanainen raketti räjähtää.

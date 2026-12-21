@@ -12,11 +12,12 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST }
+enum Shape { NORMAL, HEART, SWIRL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 22.0, 22.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.75, 0.05]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -87,6 +88,7 @@ var _lights: Array[Dictionary] = []
 var _next_launch := 0.0
 var _launch_count := 0
 var _next_heart := 0
+var _next_swirl := 0
 var _last_click := -1.0
 var _minute := 0
 var _comet_minute := 0
@@ -152,6 +154,7 @@ func start(message: String) -> void:
 	_lights.clear()
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
+	_next_swirl = randi_range(8, 10)
 	_next_launch = now + 0.6
 	_minute = _current_minute()
 	running = true
@@ -200,9 +203,13 @@ func _process(delta: float) -> void:
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		if _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
-			_launch(_pick_heart_target(), true)
+			_launch(_pick_heart_target(), Shape.HEART)
 			# Leave the sky to the heart for a moment.
 			_next_launch = now + 2.8
+		elif _launch_count >= _next_swirl:
+			_next_swirl = _launch_count + randi_range(10, 15)
+			_launch(_pick_heart_target(), Shape.SWIRL)
+			_next_launch = now + 3.8
 		else:
 			_launch(_pick_target())
 			_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
@@ -427,7 +434,7 @@ func _pick_target() -> Vector3:
 			randf_range(-480.0, -200.0))
 
 
-## Hearts open behind the text, near enough to the middle to stay on screen.
+## Hearts and spirals open behind the text, near enough to the middle to stay on screen.
 func _pick_heart_target() -> Vector3:
 	var half := _view / _scale * 0.5
 	return Vector3(
@@ -436,7 +443,7 @@ func _pick_heart_target() -> Vector3:
 			randf_range(-320.0, -220.0))
 
 
-func _launch(target: Vector3, heart := false) -> void:
+func _launch(target: Vector3, shape := Shape.NORMAL) -> void:
 	var duration := randf_range(1.7, 2.3)
 	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
 	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
@@ -452,7 +459,7 @@ func _launch(target: Vector3, heart := false) -> void:
 		var spark_velocity := Ballistics.velocity(v, k, g, t) * 0.12 + _random_direction() * randf_range(10.0, 45.0)
 		_spawn(Kind.EMBER, Ballistics.position(from, v, k, g, t), spark_velocity,
 				now + t, randf_range(0.25, 0.7), GOLD * randf_range(0.4, 0.8), randf_range(0.9, 1.5))
-	_rockets.append({time = now + duration, position = target, heart = heart})
+	_rockets.append({time = now + duration, position = target, shape = shape})
 	rocket_launched.emit()
 
 
@@ -470,12 +477,15 @@ func _update_rockets() -> void:
 	for i in range(_rockets.size() - 1, -1, -1):
 		if now >= _rockets[i].time:
 			var target: Vector3 = _rockets[i].position
-			var heart: bool = _rockets[i].heart
+			var shape: Shape = _rockets[i].shape
 			_rockets.remove_at(i)
-			if heart:
-				_burst_heart(target)
-			else:
-				_burst(target)
+			match shape:
+				Shape.HEART:
+					_burst_heart(target)
+				Shape.SWIRL:
+					_burst_swirl(target)
+				_:
+					_burst(target)
 
 
 # --- Bursts --------------------------------------------------------------------
@@ -557,6 +567,44 @@ func _burst_heart(at: Vector3) -> void:
 			var v := pose * Vector3(point.x, point.y, 0.0) * speed * ring.x * randf_range(0.985, 1.015)
 			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, color, color, 1.2)
+	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+
+
+## A spinning spiral: glittering arms wind out of the middle, each led by a bright
+## star, and the colour of an arm changes on the way out.
+func _burst_swirl(at: Vector3) -> void:
+	const ARMS := 8
+	var colors: Array[PackedColorArray] = [
+		[Color(1.0, 0.62, 0.25), Color(0.8, 0.3, 1.0)],
+		[Color(0.85, 0.95, 0.35), Color(0.1, 0.95, 0.75)],
+		[Color(0.2, 0.75, 1.0), Color(0.5, 0.35, 1.0)],
+		[Color(1.0, 0.45, 0.6), Color(0.25, 0.5, 1.0)],
+	]
+	var spin := randf_range(2.6, 3.6) * (1.0 if randf() < 0.5 else -1.0)
+	var twist := randf_range(2.6, 3.4) * signf(spin)
+	var radius := minf(_view.x / _scale * 0.55, 460.0) * randf_range(0.85, 1.1)
+	var start := randf() * TAU
+	# The point of an arm at `along` (0 = middle, 1 = tip) as a start velocity.
+	var aim := func(arm: int, along: float, stray: float) -> Vector3:
+		var point := Vector2.from_angle(start + TAU * arm / ARMS + twist * along) * along
+		point += Vector2.from_angle(randf() * TAU) * absf(randfn(0.0, stray))
+		return Vector3(point.x, point.y, 0.0) * radius * DRAG[Kind.SWIRL] + Vector3(0.0, 0.0, spin)
+	for arm in ARMS:
+		# Every other arm is shorter.
+		var reach := 1.0 if arm % 2 == 0 else 0.8
+		var pair := colors[arm % colors.size()]
+		for i in 34:
+			var along := reach * (i + 1) / 35.0
+			_spawn(Kind.SWIRL, at, aim.call(arm, along, 0.0), now, randf_range(3.4, 4.2),
+					pair[0].lerp(pair[1], along), 2.6)
+		for i in 120:
+			var along := reach * sqrt(randf())
+			_spawn(Kind.SWIRL_DUST, at, aim.call(arm, along, 0.02 + 0.055 * along), now, randf_range(2.8, 5.2),
+					pair[0].lerp(pair[1], along).lerp(Color.WHITE, randf() * 0.25), randf_range(1.2, 2.6))
+		_spawn(Kind.SWIRL, at, aim.call(arm, reach * 1.04, 0.0), now, 5.2,
+				pair[1].lerp(Color.WHITE, 0.35), 7.0)
+	var glow := Color(0.4, 0.3, 1.0)
+	_flash(at, glow, glow, 2.2)
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
 
 

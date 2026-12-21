@@ -11,10 +11,14 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 12;
+const int KINDS = 14;
 const int CRACKLE = 3;
 const int FLASH = 7;
 const int DUST = 9;
+// Kinds from here on circle their starting point. They stay at one depth, and the
+// z velocity holds the angle they turn in all.
+const int SWIRL = 12;
+const int SWIRL_DUST = 13;
 
 uniform float now;
 uniform vec2 center;
@@ -33,8 +37,13 @@ varying flat vec3 v_color;
 varying flat float v_heat;
 varying flat float v_soft;
 
-vec3 path(vec3 p0, vec3 v0, float k, float g, float t) {
+vec3 path(vec3 p0, vec3 v0, float k, float g, float spin, float t) {
 	vec3 terminal = vec3(0.0, g / k, 0.0);
+	// Fast at first, then slowing down like the flight itself.
+	float angle = spin * (1.0 - exp(-0.6 * t));
+	float c = cos(angle);
+	float s = sin(angle);
+	v0.xy = vec2(c * v0.x - s * v0.y, s * v0.x + c * v0.y);
 	return p0 + terminal * t + (v0 - terminal) * (1.0 - exp(-k * t)) / k;
 }
 
@@ -61,6 +70,12 @@ void vertex() {
 	float k = kind_drag[kind];
 	float g = kind_gravity[kind];
 	float trail = kind_trail[kind];
+	float spin = 0.0;
+	if (kind >= SWIRL) {
+		spin = v0.z;
+		v0.z = 0.0;
+	}
+	bool dusty = kind == DUST || kind == SWIRL_DUST;
 	float size = COLOR.a * view_scale;
 
 	v_ball = VERTEX.x;
@@ -85,27 +100,31 @@ void vertex() {
 		float head = min(age, end_age);
 		float f = clamp(head / life, 0.0, 1.0);
 		float glow = pow(1.0 - f, 0.7);
+		if (kind >= SWIRL) {
+			// The spiral needs time to unfold, so it burns evenly and dies late.
+			glow = 1.25 * (1.0 - f * f * f);
+		}
 		if (kind == FLASH) {
 			glow = (1.0 - f) * (1.0 - f);
 		} else {
 			// Burning stars flicker, more so as they die out.
-			float flicker = sin(now * (38.0 + 25.0 * seed) * (kind == DUST ? 0.3 : 1.0) + seed * 90.0);
-			glow *= 1.0 + flicker * (kind == DUST ? 0.8 : mix(0.06, kind == CRACKLE ? 0.75 : 0.35, f));
+			float flicker = sin(now * (38.0 + 25.0 * seed) * (dusty ? 0.3 : 1.0) + seed * 90.0);
+			glow *= 1.0 + flicker * (dusty ? 0.65 : mix(0.06, kind == CRACKLE ? 0.75 : 0.35, f));
 		}
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
 		v_color = COLOR.rgb * glow;
 
 		if (v_ball > 0.5) {
-			vec3 p = path(p0, v0, k, g, head);
+			vec3 p = path(p0, v0, k, g, spin, head);
 			VERTEX = to_screen(p, center, view_scale) + UV * size * 5.0 * perspective(p.z);
 			v_z = p.z;
 		} else {
 			// After the end the head stays put and the tail catches up with it.
 			float tail = max(age - trail, 0.0);
 			float t = mix(head, tail, UV.x);
-			vec3 p = path(p0, v0, k, g, t);
+			vec3 p = path(p0, v0, k, g, spin, t);
 			vec2 s = to_screen(p, center, view_scale);
-			vec2 d = to_screen(path(p0, v0, k, g, t + 0.01), center, view_scale) - s;
+			vec2 d = to_screen(path(p0, v0, k, g, spin, t + 0.01), center, view_scale) - s;
 			float len = length(d);
 			vec2 n = len > 1.0e-4 ? vec2(-d.y, d.x) / len : vec2(1.0, 0.0);
 			float width = max(size * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), 0.8);
