@@ -41,6 +41,8 @@ jobs:
           godot --headless --path . --script tests/test_logic.gd
           mkdir -p build/web
           godot --headless --path . --export-release Web build/web/index.html
+          godot --headless --path . --script tools/write_licenses.gd -- build/web/licenses.txt
+          grep -q 'Open Sans' build/web/licenses.txt
           test -s build/web/index.wasm && test -s build/web/index.pck
       - uses: actions/upload-pages-artifact@v3
         with:

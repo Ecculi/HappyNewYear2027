@@ -45,6 +45,9 @@ func _ready() -> void:
 	_salvo.visible = _aurora.visible
 	_salvo.pressed.connect(_fireworks.preview_salvo)
 	%New.pressed.connect(_show_prompt)
+	# The file is written when the page is published; see tools/write_licenses.gd.
+	%Licenses.visible = OS.has_feature("web")
+	%Licenses.pressed.connect(OS.shell_open.bind("licenses.txt"))
 
 	var shared := _clean(ShareLink.read_from_page())
 	if shared.is_empty():

@@ -97,6 +97,15 @@ theme_override_styles/pressed = SubResource("start")
 theme_override_styles/disabled = SubResource("start_disabled")
 text = "Aloita ilotulitus"
 
+[node name="Licenses" type="Button" parent="UI/Prompt/Column"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 40)
+theme_override_colors/font_color = Color(0.6, 0.6, 0.68, 1)
+theme_override_font_sizes/font_size = 14
+text = "Lisenssit"
+flat = true
+
 [node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true
 visible = false

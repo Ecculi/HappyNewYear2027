@@ -51,4 +51,9 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |
 | `tools/generate_sounds.py` | Luo äänitiedostot |
+| `tools/write_licenses.gd` | Kokoaa sivun lisenssitiedot julkaisun yhteydessä |
 | `tests/test_logic.gd` | Testit: `godot --headless --path . --script tests/test_logic.gd` |
+
+## Lisenssi
+
+Projekti on [MIT-lisensoitu](LICENSE). Godotin ja fontin lisenssit: [THIRD_PARTY.md](THIRD_PARTY.md).
