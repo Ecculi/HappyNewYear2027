@@ -45,6 +45,8 @@ func _ready() -> void:
 	body.texture = preload("res://images/santa.png")
 	body.centered = false
 	body.position = BODY_CORNER - CENTER
+	# Imported at half size, because it is never shown larger than that.
+	body.scale = SIZE / body.texture.get_size()
 	body.material = _material
 	add_child(body)
 	visible = false
@@ -68,9 +70,12 @@ func layout(view: Vector2, sky_height: float) -> void:
 	_sky_height = sky_height
 
 
-func set_lights(positions: PackedVector4Array, colors: PackedVector4Array) -> void:
+func set_lights(positions: PackedVector4Array, colors: PackedVector4Array, count: int) -> void:
+	if not visible:
+		return
 	_material.set_shader_parameter("light_pos", positions)
 	_material.set_shader_parameter("light_color", colors)
+	_material.set_shader_parameter("light_count", count)
 
 
 func advance(delta: float) -> void:

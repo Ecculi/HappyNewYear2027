@@ -173,9 +173,13 @@ static func _build_noise() -> ImageTexture:
 		noise.fractal_gain = 0.35
 		noise.frequency = 0.022
 		channels.append(noise.get_seamless_image(SIZE, SIZE).get_data())
-	var data := PackedByteArray()
-	data.resize(SIZE * SIZE * 4)
+	# Whole pixels at a time, which is much faster than single bytes.
+	var pixels := PackedInt32Array()
+	pixels.resize(SIZE * SIZE)
+	var r := channels[0]
+	var g := channels[1]
+	var b := channels[2]
+	var a := channels[3]
 	for i in SIZE * SIZE:
-		for channel in 4:
-			data[i * 4 + channel] = channels[channel][i]
-	return ImageTexture.create_from_image(Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, data))
+		pixels[i] = r[i] | g[i] << 8 | b[i] << 16 | a[i] << 24
+	return ImageTexture.create_from_image(Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_RGBA8, pixels.to_byte_array()))

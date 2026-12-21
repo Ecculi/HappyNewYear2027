@@ -38,6 +38,10 @@ vec3 path(vec3 p0, vec3 v0, float k, float g, float t) {
 	return p0 + terminal * t + (v0 - terminal) * (1.0 - exp(-k * t)) / k;
 }
 
+float path_z(float z0, float vz0, float k, float t) {
+	return z0 + vz0 * (1.0 - exp(-k * t)) / k;
+}
+
 float perspective(float z) {
 	return camera_distance / max(camera_distance - z, 200.0);
 }
@@ -67,6 +71,14 @@ void vertex() {
 	v_z = 0.0;
 
 	bool dead = life <= 0.0 || age < 0.0 || age > end_age + trail || (v_ball > 0.5 && age > end_age);
+	// Neither does the layer need what is wholly on the other side of the text. Depth
+	// changes in one direction only, so checking both ends of the trail is enough.
+	float head_z = 0.0;
+	if (!dead) {
+		head_z = path_z(p0.z, v0.z, k, min(age, end_age));
+		float tail_z = v_ball > 0.5 ? head_z : path_z(p0.z, v0.z, k, max(age - trail, 0.0));
+		dead = head_z * side < 0.0 && tail_z * side < 0.0;
+	}
 	if (dead) {
 		VERTEX = vec2(-1.0e5);
 	} else {

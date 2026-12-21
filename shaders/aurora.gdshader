@@ -31,9 +31,9 @@ uniform vec3 high_color;
 
 // Brightness of the curtains above one point of the ground plan.
 float curtains(vec2 p) {
-	vec4 slow = texture(noise_map, p * 0.021 + vec2(time * 0.00050, -time * 0.00035));
+	vec4 slow = textureLod(noise_map, p * 0.021 + vec2(time * 0.00050, -time * 0.00035), 0.0);
 	vec2 warped = p + (slow.xy - 0.5) * 5.0;
-	vec4 folds = texture(noise_map, warped * 0.034 + vec2(-time * 0.00085, time * 0.0006));
+	vec4 folds = textureLod(noise_map, warped * 0.034 + vec2(-time * 0.00085, time * 0.0006), 0.0);
 	// Contour lines of smooth noise make long, winding, folded sheets.
 	float field = folds.x + (folds.y - 0.5) * 0.16;
 	float distance_to_sheet = abs(field - 0.5);
@@ -43,11 +43,11 @@ float curtains(vec2 p) {
 	sheet += exp(-distance_to_second * 46.0 * sharpness) * smoothstep(0.45, 1.0, amount) * 0.8;
 	float veil = exp(-distance_to_sheet * 9.0) * mix(0.05, 0.14, amount);
 	// Fine rays inside the sheets drift sideways and flicker.
-	float rays = texture(noise_map, warped * 0.42 + vec2(time * 0.0065, 0.0)).z;
+	float rays = textureLod(noise_map, warped * 0.42 + vec2(time * 0.0065, 0.0), 0.0).z;
 	rays = mix(0.35, 1.5, smoothstep(0.25, 0.75, rays));
 	// Whole regions brighten and fade.
 	float threshold = mix(0.42, 0.16, amount);
-	float activity = smoothstep(threshold, threshold + 0.3, texture(noise_map, p * 0.013 + vec2(time * 0.0016, 0.3)).w);
+	float activity = smoothstep(threshold, threshold + 0.3, textureLod(noise_map, p * 0.013 + vec2(time * 0.0016, 0.3), 0.0).w);
 	return (sheet * rays + veil) * (mix(0.22, 0.45, amount) + activity);
 }
 
@@ -71,6 +71,10 @@ void fragment() {
 		// Finer steps near the lower edge, where the detail is.
 		h = h * (0.45 + 0.55 * h);
 		vec3 at = ray * (4.0 + h * 3.4 * height) / ray.y;
+		// The rest of the ray is beyond the farthest curtains.
+		if (at.z > reach * 1.1) {
+			break;
+		}
 		vec2 ground = vec2(c * at.x - s * at.z, s * at.x + c * at.z);
 		ground *= 1.7;
 		ground.x *= stretch;

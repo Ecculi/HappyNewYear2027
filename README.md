@@ -9,6 +9,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
   suuri kultavanainen raketti räjähtää.
+- Tasatunnein kolme rakettia kohtaa keskellä, ja jättiräjähdys päättyy tuntia näyttävään
+  kellotauluun.
 - Joka viides minuutti (0, 5, 10, …) syttyvät hitaasti revontulet, jotka kestävät
   1–2 minuuttia ja ovat joka kerta erilaiset.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
@@ -18,8 +20,9 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 ## Testaus
 
-Lisää osoitteeseen `?debug`, niin yläreunaan tulee nappi, joka laukaisee ja piilottaa
-revontulet. Editorista ajettaessa nappi näkyy aina.
+Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista toinen laukaisee ja
+piilottaa revontulet ja toinen näyttää tasatunnin räjähdyksen. Editorista ajettaessa napit
+näkyvät aina.
 
 ## Julkaisu
 

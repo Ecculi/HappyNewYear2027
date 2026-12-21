@@ -28,11 +28,11 @@ static func read_from_page() -> String:
 	return ""
 
 
-## Keeps the address bar shareable. An empty message clears it.
-static func write_to_page(message: String) -> void:
+## Takes a shared message out of the address bar. A typed message is never put there:
+## reloading the page or returning to it must ask for a text again.
+static func clear_page() -> void:
 	if OS.has_feature("web"):
-		var fragment := "" if message.is_empty() else PREFIX + encode(message)
-		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + location.search + '%s')" % fragment, true)
+		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + location.search)", true)
 
 
 static func copy(message: String) -> void:

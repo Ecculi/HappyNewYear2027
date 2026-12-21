@@ -11,6 +11,7 @@ uniform float view_scale = 1.0;
 uniform float now;
 uniform vec4 light_pos[LIGHTS]; // xy screen position, z radius
 uniform vec4 light_color[LIGHTS];
+uniform int light_count = 0;
 // Smoke comes from a texture: noise computed from a hash showed seams on phones,
 // whose GPUs round differently at the borders of the noise cells.
 uniform sampler2D noise_map : repeat_enable, filter_linear;
@@ -26,7 +27,7 @@ float hash(vec2 p) {
 void fragment() {
 	vec2 p = UV * size;
 	vec3 light = vec3(0.0);
-	for (int i = 0; i < LIGHTS; i++) {
+	for (int i = 0; i < light_count; i++) {
 		vec2 d = (p - light_pos[i].xy) / max(light_pos[i].z, 1.0);
 		float a = 1.0 / (1.0 + dot(d, d) * 3.0);
 		light += light_color[i].rgb * a * a;

@@ -49,6 +49,14 @@ func _init() -> void:
 	_check("aurora by hand after a start", aurora.advance(300043.0))
 	aurora.free()
 
+	var show := Fireworks.new()
+	show.time_zone = 5.5 * 3600.0
+	_check("full hour in local time", show._is_full_hour(1800.0) and not show._is_full_hour(3600.0))
+	show.time_zone = 7200.0
+	_check("full hour", show._is_full_hour(7199.99) and show._is_full_hour(7200.02))
+	_check("not a full hour", not show._is_full_hour(7260.0) and not show._is_full_hour(7140.0))
+	show.free()
+
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
 

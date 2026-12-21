@@ -19,7 +19,10 @@ const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 1
 const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8]
 
 const CAMERA_DISTANCE := 1400.0
-const POOL_SIZE := 6000
+const POOL_SIZE := 6016
+# Slots are handed out in blocks, so that only the used start of the pool is drawn.
+const BLOCK_SIZE := 64
+const BLOCK_COUNT := POOL_SIZE / BLOCK_SIZE
 const TRAIL_SEGMENTS := 10
 const MAX_LIGHTS := 12
 const MASK_SCALE := 0.5
@@ -29,6 +32,7 @@ const FAR_Z := -1000.0
 # The sky falls silent at this second of every minute, until the minute strikes.
 const QUIET_FROM_SECOND := 48.0
 const PAUSE_AFTER_FINALE := 6.0
+const PAUSE_AFTER_HOUR := 12.0
 # The big rocket takes off this many seconds before the minute strikes.
 const COMET_SECONDS := 3.5
 const FINALE_POSITION := Vector3(0.0, -60.0, -150.0)
@@ -44,6 +48,8 @@ var running := false
 var santa := Santa.new()
 ## Wall clock in seconds; replaceable for tests.
 var clock: Callable = Time.get_unix_time_from_system
+## Offset of the local time from UTC in seconds; full hours follow local time.
+var time_zone: float = Time.get_time_zone_from_system().bias * 60.0
 var now := 0.0
 
 var _multimesh := MultiMesh.new()
@@ -65,6 +71,8 @@ var _mask_request := 0
 
 # CPU copy of the flight parameters, needed when a star hits something.
 var _next := 0
+var _block_end := PackedFloat64Array()
+var _used_blocks := 0
 var _p0 := PackedVector3Array()
 var _v0 := PackedVector3Array()
 var _birth := PackedFloat64Array()
@@ -82,6 +90,8 @@ var _next_heart := 0
 var _last_click := -1.0
 var _minute := 0
 var _comet_minute := 0
+# Later parts of the hour's display: {time, action}.
+var _volleys: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -91,6 +101,7 @@ func _ready() -> void:
 	_end.resize(POOL_SIZE)
 	_kind.resize(POOL_SIZE)
 	_color.resize(POOL_SIZE)
+	_block_end.resize(BLOCK_COUNT)
 
 	_multimesh.transform_format = MultiMesh.TRANSFORM_2D
 	_multimesh.use_colors = true
@@ -135,6 +146,7 @@ func start(message: String) -> void:
 	_aurora.begin(clock.call())
 	_clear_stars()
 	_rockets.clear()
+	_volleys.clear()
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
@@ -184,6 +196,7 @@ func _process(delta: float) -> void:
 	now += minf(delta, 0.05)
 	if running:
 		_check_minute()
+		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		if _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
@@ -196,6 +209,7 @@ func _process(delta: float) -> void:
 	_update_rockets()
 	_update_impacts()
 	_update_crackles()
+	_trim_pool()
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	_update_lights()
 	santa.advance(minf(delta, 0.05))
@@ -221,20 +235,55 @@ func _check_minute() -> void:
 	if remaining <= COMET_SECONDS and remaining > 2.0 and _comet_minute != minute:
 		_comet_minute = minute
 		_launch_comet(remaining)
+		if _is_full_hour(clock.call() + remaining):
+			_launch_comet(remaining, -1.0)
+			_launch_comet(remaining, 1.0)
 	if minute == _minute:
 		return
 	_minute = minute
 	# A tab that was asleep over the strike must not fire late.
 	if fposmod(clock.call(), 60.0) < 1.0:
-		_burst_finale()
-		_next_launch = now + PAUSE_AFTER_FINALE
+		if _is_full_hour(clock.call()):
+			_burst_hour()
+		else:
+			_burst_finale()
+			_next_launch = now + PAUSE_AFTER_FINALE
+
+
+func _is_full_hour(time: float) -> bool:
+	return posmod(floori((time + time_zone) / 60.0 + 0.01), 60) == 0
+
+
+## For testing: the display of the full hour, right now.
+func preview_hour() -> void:
+	if not running or not _volleys.is_empty():
+		return
+	for side: float in [0.0, -1.0, 1.0]:
+		_launch_comet(COMET_SECONDS, side)
+	_next_launch = now + COMET_SECONDS + PAUSE_AFTER_HOUR
+	_later(COMET_SECONDS, _burst_hour)
+
+
+func _later(delay: float, action: Callable) -> void:
+	_volleys.append({time = now + delay, action = action})
+
+
+func _update_volleys() -> void:
+	for i in range(_volleys.size() - 1, -1, -1):
+		if now >= _volleys[i].time:
+			var action: Callable = _volleys[i].action
+			_volleys.remove_at(i)
+			action.call()
 
 
 ## The rocket of the minute: larger, slower and brighter than the others, with two
-## strands of glitter winding around its path.
-func _launch_comet(duration: float) -> void:
+## strands of glitter winding around its path. At the full hour two more come from
+## the lower corners (`side` -1 and 1) and meet it.
+func _launch_comet(duration: float, side := 0.0) -> void:
 	var target := FINALE_POSITION
-	var from := Vector3(target.x, _view.y / _scale * 0.5 / _perspective(target.z) + 30.0, target.z)
+	var from := Vector3(
+			target.x + side * _view.x / _scale * 0.5,
+			_view.y / _scale * 0.5 / _perspective(target.z) + 30.0, target.z)
 	var k := DRAG[Kind.COMET]
 	var g := GRAVITY[Kind.COMET]
 	var v := Ballistics.velocity_to_reach(from, target, k, g, duration)
@@ -256,7 +305,8 @@ func _launch_comet(duration: float) -> void:
 		if i % 3 == 0:
 			_spawn(Kind.EMBER, at, drag_along + _random_direction() * randf_range(20.0, 70.0),
 					now + t, randf_range(0.5, 1.2), GOLD, randf_range(1.2, 2.0))
-	comet_launched.emit()
+	if side == 0.0:
+		comet_launched.emit()
 
 
 ## One enormous shell in several layers. It opens just behind the text, and its
@@ -282,6 +332,72 @@ func _burst_finale() -> void:
 	_flash(at, GOLD, GOLD.lerp(colors[0], 0.3), 2.4, 1.9, 1.7)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.7, Color(1.0, 0.95, 0.85), 130.0)
 	minute_struck.emit()
+
+
+## The full hour: a shell that fills the sky, a ring of shells in the colours of the
+## rainbow around it, and at the end a clock face that shows the hour.
+func _burst_hour() -> void:
+	var half := _view / _scale * 0.5
+	var at := FINALE_POSITION
+	var radius := clampf(half.length() * 0.95, 620.0, 1000.0)
+	for i in 380:
+		_star(Kind.DRIFT, at, _sphere_direction(i, 380) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
+				7.5, GOLD, 1.6)
+	for i in 300:
+		var direction := _sphere_direction(i, 300)
+		var hue := fposmod(Vector2(direction.x, direction.y).angle() / TAU, 1.0)
+		_star(Kind.CHRYSANTHEMUM, at, direction * radius * 0.72 * DRAG[Kind.CHRYSANTHEMUM],
+				3.6, Color.from_hsv(hue, 0.8, 1.0), 1.7)
+	for i in 150:
+		_star(Kind.CRACKLE, at, _sphere_direction(i, 150) * radius * 0.42 * DRAG[Kind.CRACKLE],
+				2.6, Color(1.0, 0.95, 0.85), 1.6)
+	for i in 170:
+		_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 170) * radius * 0.55 * DRAG[Kind.PEONY],
+				2.8, Color.from_hsv(randf(), 0.7, 1.0), 1.4)
+	_flash(at, GOLD, GOLD, 3.2, 2.1, 2.2)
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.9, Color(1.0, 0.95, 0.85), 190.0)
+	minute_struck.emit()
+
+	const SHELLS := 8
+	for i in SHELLS:
+		var angle := TAU * i / SHELLS - PI * 0.5
+		var spot := Vector3(cos(angle) * half.x * 0.72, sin(angle) * half.y * 0.62 - 40.0, -260.0 if i % 2 == 0 else 90.0)
+		_later(1.1 + 0.24 * i, _burst_hour_shell.bind(spot, float(i) / SHELLS))
+	_later(4.0, _burst_clock)
+	_next_launch = now + PAUSE_AFTER_HOUR
+
+
+func _burst_hour_shell(at: Vector3, hue: float) -> void:
+	var color := Color.from_hsv(hue, 0.85, 1.0)
+	for i in 100:
+		var core := i % 4 == 0
+		_star(Kind.PEONY, at, _sphere_direction(i, 100) * 260.0 * DRAG[Kind.PEONY] * (0.45 if core else 1.0),
+				2.2, Color.WHITE if core else color, 1.2)
+	_flash(at, color, color, 1.2)
+	shell_burst.emit(0.9, 1.0 - at.z / 600.0)
+
+
+## The dial hangs just in front of the text, so the letters do not hide its hands.
+func _burst_clock() -> void:
+	var half := _view / _scale * 0.5
+	var radius := minf(half.x, half.y) * 0.8
+	var at := Vector3(0.0, -150.0, 50.0)
+	var hour := posmod(roundi((clock.call() + time_zone) / 3600.0), 12)
+	var put := func(angle: float, distance: float, color: Color, size: float) -> void:
+		var v := Vector3(sin(angle), -cos(angle), 0.0) * radius * distance * DRAG[Kind.CRACKLE]
+		_star(Kind.CRACKLE, at, v, 4.4, color, size)
+	for i in 96:
+		put.call(TAU * i / 96.0, 1.0, GOLD, 1.3)
+	for i in 12:
+		for j in (4 if i % 3 == 0 else 2):
+			put.call(TAU * i / 12.0, 0.92 - 0.05 * j, Color(1.0, 0.95, 0.85), 1.5)
+	for i in range(1, 15):
+		put.call(0.0, 0.72 * i / 14.0, Color(0.45, 0.8, 1.0), 1.6)
+	for i in range(1, 11):
+		put.call(TAU * hour / 12.0, 0.46 * i / 10.0, Color(1.0, 0.3, 0.25), 2.0)
+	put.call(0.0, 0.0, Color.WHITE, 2.2)
+	_flash(at, GOLD, GOLD, 2.0, 1.2, 1.4)
+	shell_burst.emit(1.0, 1.0)
 
 
 # --- Launching -----------------------------------------------------------------
@@ -568,15 +684,20 @@ func _update_lights() -> void:
 		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)
-	santa.set_lights(positions, colors)
+	_sky_material.set_shader_parameter("light_count", _lights.size())
+	santa.set_lights(positions, colors, _lights.size())
 	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
 
 
 # --- Star pool -----------------------------------------------------------------
 
 func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color: Color, size: float) -> int:
+	if _next % BLOCK_SIZE == 0:
+		_next = _find_block() * BLOCK_SIZE
 	var index := _next
-	_next = (_next + 1) % POOL_SIZE
+	_next += 1
+	var block := index / BLOCK_SIZE
+	_block_end[block] = maxf(_block_end[block], birth + life + TRAIL[kind])
 	_p0[index] = p
 	_v0[index] = v
 	_birth[index] = birth
@@ -589,6 +710,35 @@ func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color
 	return index
 
 
+## The first block whose stars have all burned out, or the one closest to it.
+func _find_block() -> int:
+	var best := 0
+	for i in BLOCK_COUNT:
+		if _block_end[i] < now:
+			best = i
+			break
+		if _block_end[i] < _block_end[best]:
+			best = i
+	_block_end[best] = 0.0
+	if best >= _used_blocks:
+		_used_blocks = best + 1
+		_multimesh.visible_instance_count = _used_blocks * BLOCK_SIZE
+	return best
+
+
+## Stops drawing the blocks at the end of the pool once they have burned out.
+func _trim_pool() -> void:
+	var used := _used_blocks
+	while used > 0 and _block_end[used - 1] < now:
+		used -= 1
+	if used != _used_blocks:
+		_used_blocks = used
+		_multimesh.visible_instance_count = used * BLOCK_SIZE
+		# The next star must not go into the hidden rest of a half-filled block.
+		if _next > used * BLOCK_SIZE:
+			_next = 0
+
+
 func _write_motion(index: int) -> void:
 	var p := _p0[index]
 	var v := _v0[index]
@@ -597,10 +747,15 @@ func _write_motion(index: int) -> void:
 
 
 func _clear_stars() -> void:
-	for i in POOL_SIZE:
-		_birth[i] = -1000.0
-		_multimesh.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2(-1000.0, 0.0), Vector2.ZERO))
-		_multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	_birth.fill(-1000.0)
+	_block_end.fill(-1000.0)
+	_next = 0
+	_used_blocks = 0
+	_multimesh.visible_instance_count = 0
+	# A lifetime of zero marks a slot as empty for the shader.
+	var empty := PackedFloat32Array()
+	empty.resize(_multimesh.buffer.size())
+	_multimesh.buffer = empty
 
 
 ## One instance is a tapered trail strip plus a quad for the glowing ball.
@@ -664,6 +819,9 @@ func _layout() -> void:
 		star_material.set_shader_parameter("center", _view * 0.5)
 		star_material.set_shader_parameter("view_scale", _scale)
 	if not _message.is_empty():
+		# Otherwise the letters of every size the window has had stay in memory.
+		for rid in _text.font.get_rids():
+			TextServerManager.get_primary_interface().font_clear_size_cache(rid)
 		_text.fit(_message, _view)
 		_mask_text.fit(_message, _view)
 		santa.layout(_view, _text.bounds.position.y)
@@ -684,6 +842,8 @@ func _update_mask() -> void:
 	image.convert(Image.FORMAT_L8)
 	_mask = image.get_data()
 	_mask_size = image.get_size()
+	# The picture is not needed any more; free its memory.
+	_mask_viewport.size = Vector2i(2, 2)
 
 
 func _random_direction() -> Vector3:

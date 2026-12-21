@@ -16,6 +16,7 @@ var _bar_timer := 0.0
 @onready var _copy: Button = %Copy
 @onready var _mute: Button = %Mute
 @onready var _aurora: Button = %Aurora
+@onready var _hour: Button = %Hour
 
 
 func _ready() -> void:
@@ -34,6 +35,8 @@ func _ready() -> void:
 	_mute.pressed.connect(_on_mute)
 	_aurora.visible = _is_debug()
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
+	_hour.visible = _aurora.visible
+	_hour.pressed.connect(_fireworks.preview_hour)
 	%New.pressed.connect(_show_prompt)
 
 	var shared := _clean(ShareLink.read_from_page())
@@ -71,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_prompt() -> void:
 	_fireworks.stop()
-	ShareLink.write_to_page("")
+	ShareLink.clear_page()
 	_bar.hide()
 	_prompt.show()
 	_edit.text = _message
@@ -94,7 +97,6 @@ func _begin(message: String) -> void:
 	_bar.show()
 	_bar.modulate.a = 1.0
 	_bar_timer = BAR_VISIBLE_SECONDS
-	ShareLink.write_to_page(message)
 	_fireworks.start(message)
 
 
