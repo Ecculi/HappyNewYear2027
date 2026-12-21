@@ -1,7 +1,7 @@
 class_name Aurora
 extends SubViewport
-## Northern lights that slowly rise at every fifth minute of the clock and last
-## one to two minutes. Everything follows from the clock, so all viewers see the same
+## Northern lights that slowly rise at every tenth minute of the clock and last
+## one to two minutes; it snows at the fifth minutes in between. Everything follows from the clock, so all viewers see the same
 ## display. A show never opens with the lights: one that starts during a display, or
 ## just before it, waits for the next.
 
@@ -76,7 +76,7 @@ func advance(clock: float) -> bool:
 			_end_manual(period)
 	if _manual and clock - _manual_start >= _duration and _display == _manual_display:
 		_end_manual(period)
-	if not _manual and (period == _skipped_period or period < _first_period):
+	if not _manual and (Snow.is_turn(period) or period == _skipped_period or period < _first_period):
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return false
 

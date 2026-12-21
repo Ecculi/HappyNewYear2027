@@ -28,8 +28,28 @@ static func read_from_page() -> String:
 	return ""
 
 
-## Takes a shared message out of the address bar. A typed message is never put there:
-## reloading the page or returning to it must ask for a text again.
+## Whether the page was reloaded by hand; then it asks for a text even if the address
+## has one. A link opened over the running page also reloads it, but leaves a mark
+## (see html/head_include in export_presets.cfg).
+static func is_reloaded() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	# As text: a JavaScript boolean does not arrive as a GDScript bool.
+	return str(JavaScriptBridge.eval("""(function () {
+		var opened = false;
+		try { opened = sessionStorage.getItem('opened') !== null; sessionStorage.removeItem('opened'); } catch (e) {}
+		var entry = performance.getEntriesByType('navigation')[0];
+		return !opened && entry && entry.type === 'reload' ? 'yes' : 'no';
+	})()""", true)) == "yes"
+
+
+## Makes the address of the page a link to the message.
+static func write_to_page(message: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + location.search + '%s')" % (PREFIX + encode(message)), true)
+
+
+## Takes the message out of the address bar.
 static func clear_page() -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("history.replaceState(null, '', location.pathname + location.search)", true)

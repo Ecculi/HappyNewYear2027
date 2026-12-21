@@ -81,7 +81,6 @@ custom_minimum_size = Vector2(0, 130)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("field")
 theme_override_styles/focus = SubResource("field_focus")
-placeholder_text = "Hyvää uutta vuotta 2027!"
 wrap_mode = 1
 
 [node name="Start" type="Button" parent="UI/Prompt/Column"]
@@ -193,4 +192,14 @@ size_flags_horizontal = 8
 custom_minimum_size = Vector2(0, 40)
 focus_mode = 0
 text = "Näytä joulupukki"
+flat = true
+
+[node name="Snow" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä lumisade"
 flat = true

@@ -13,6 +13,7 @@ const WIDE_PROMPT_WIDTH := 590.0
 const MIN_DRAG := 0.06
 
 var _message := ""
+var _greeting := ""
 var _bar_timer := 0.0
 var _pressing := false
 var _press_position := Vector2.ZERO
@@ -33,6 +34,7 @@ var _press_time := 0
 @onready var _salvo: Button = %Salvo
 @onready var _corkscrew: Button = %Corkscrew
 @onready var _santa: Button = %Santa
+@onready var _snow: Button = %Snow
 
 
 func _ready() -> void:
@@ -49,6 +51,7 @@ func _ready() -> void:
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
 	_edit.text_changed.connect(_on_text_changed)
+	_edit.focus_entered.connect(_select_greeting, CONNECT_DEFERRED)
 	# The keyboard of a phone sets the whole text at once, which is a signal of its own.
 	_edit.text_set.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
@@ -63,6 +66,8 @@ func _ready() -> void:
 	_corkscrew.visible = _aurora.visible
 	_corkscrew.pressed.connect(_fireworks.preview_corkscrew)
 	_santa.visible = _aurora.visible
+	_snow.visible = _aurora.visible
+	_snow.pressed.connect(_fireworks.toggle_snow)
 	_santa.pressed.connect(_fireworks.preview_santa)
 	%New.pressed.connect(_show_prompt)
 	# The file is written when the page is published; see tools/write_licenses.gd.
@@ -70,7 +75,9 @@ func _ready() -> void:
 	%Licenses.pressed.connect(OS.shell_open.bind("licenses.txt"))
 
 	var shared := _clean(ShareLink.read_from_page())
-	if shared.is_empty():
+	var reloaded := ShareLink.is_reloaded()
+	if shared.is_empty() or reloaded:
+		_message = _greeting if shared.is_empty() else shared
 		_show_prompt()
 	else:
 		_begin(shared)
@@ -79,6 +86,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
+		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
 		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
 		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
@@ -136,7 +144,12 @@ func _add_flags() -> void:
 func _choose_language(index: int) -> void:
 	var language := Languages.ALL[index]
 	_title.text = language.title
-	_edit.placeholder_text = language.greeting
+	# The greeting is a finished text; it changes with the language until it is edited.
+	if _edit.text == _greeting:
+		_edit.text = language.greeting
+	_greeting = language.greeting
+	if _edit.has_focus():
+		_select_greeting()
 	_start.text = language.start
 	%Licenses.text = language.licenses
 	for i in _flags.get_child_count():
@@ -165,6 +178,12 @@ func _show_prompt() -> void:
 		_edit.grab_focus()
 
 
+## Typing replaces the ready-made greeting; it need not be erased first.
+func _select_greeting() -> void:
+	if _edit.text == _greeting:
+		_edit.select_all()
+
+
 func _on_start() -> void:
 	_begin(_clean(_edit.text))
 
@@ -173,6 +192,10 @@ func _begin(message: String) -> void:
 	_message = message
 	# Without a text there is nothing to share.
 	_copy.visible = not message.is_empty()
+	if message.is_empty():
+		ShareLink.clear_page()
+	else:
+		ShareLink.write_to_page(message)
 	_edit.release_focus()
 	_prompt.hide()
 	_bar.show()
