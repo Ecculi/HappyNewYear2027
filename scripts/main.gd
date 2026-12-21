@@ -17,6 +17,7 @@ var _bar_timer := 0.0
 @onready var _mute: Button = %Mute
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
+@onready var _salvo: Button = %Salvo
 
 
 func _ready() -> void:
@@ -37,6 +38,8 @@ func _ready() -> void:
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
 	_hour.visible = _aurora.visible
 	_hour.pressed.connect(_fireworks.preview_hour)
+	_salvo.visible = _aurora.visible
+	_salvo.pressed.connect(_fireworks.preview_salvo)
 	%New.pressed.connect(_show_prompt)
 
 	var shared := _clean(ShareLink.read_from_page())

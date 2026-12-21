@@ -13,6 +13,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
   suuri kultavanainen raketti räjähtää.
 - Tasatunnein kolme rakettia kohtaa keskellä, ja jättiräjähdys päättyy tuntia näyttävään
   kellotauluun.
+- Joka 12. minuutti (0, 12, 24, …) taivaalle nousee puna-vihreiden ja pinkki-oranssien
+  rakettien sarja syvänsinistä taustaa vasten.
 - Joka viides minuutti (0, 5, 10, …) syttyvät hitaasti revontulet, jotka kestävät
   1–2 minuuttia ja ovat joka kerta erilaiset.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
@@ -22,8 +24,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 ## Testaus
 
-Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista toinen laukaisee ja
-piilottaa revontulet ja toinen näyttää tasatunnin räjähdyksen. Editorista ajettaessa napit
+Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista yksi laukaisee ja
+piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen ja 12 minuutin raketit. Editorista ajettaessa napit
 näkyvät aina.
 
 ## Julkaisu

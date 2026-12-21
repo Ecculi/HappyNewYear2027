@@ -56,6 +56,7 @@ func _init() -> void:
 	_check("full hour", show._is_full_hour(7199.99) and show._is_full_hour(7200.02))
 	_check("not a full hour", not show._is_full_hour(7260.0) and not show._is_full_hour(7140.0))
 	show.free()
+	_check("twelfth minutes", range(60).filter(func(m: int) -> bool: return Salvo.is_due(m * 60.0 + 0.01)) == [0, 12, 24, 36, 48])
 
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)

@@ -97,6 +97,7 @@ var _minute := 0
 var _comet_minute := 0
 # Later parts of the hour's display: {time, action}.
 var _volleys: Array[Dictionary] = []
+var _salvo := Salvo.new(self)
 
 
 func _ready() -> void:
@@ -258,6 +259,10 @@ func _check_minute() -> void:
 		else:
 			_burst_finale()
 			_next_launch = now + PAUSE_AFTER_FINALE
+		if Salvo.is_due(clock.call() + time_zone):
+			# After the show of the minute has faded, before the ordinary rockets.
+			_later(_next_launch - now, _salvo.launch)
+			_next_launch += Salvo.SECONDS
 
 
 func _is_full_hour(time: float) -> bool:
@@ -272,6 +277,14 @@ func preview_hour() -> void:
 		_launch_comet(COMET_SECONDS, side)
 	_next_launch = now + COMET_SECONDS + PAUSE_AFTER_HOUR
 	_later(COMET_SECONDS, _burst_hour)
+
+
+## For testing: the salvo of every twelfth minute, right now.
+func preview_salvo() -> void:
+	if not running or not _volleys.is_empty():
+		return
+	_salvo.launch()
+	_next_launch = now + Salvo.SECONDS
 
 
 func _later(delay: float, action: Callable) -> void:
@@ -446,7 +459,8 @@ func _pick_heart_target() -> Vector3:
 			randf_range(-320.0, -220.0))
 
 
-func _launch(target: Vector3, shape := Shape.NORMAL) -> void:
+## `burst` replaces the usual burst when given; it gets the position.
+func _launch(target: Vector3, shape := Shape.NORMAL, burst := Callable()) -> void:
 	var duration := randf_range(1.7, 2.3)
 	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
 	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
@@ -462,7 +476,7 @@ func _launch(target: Vector3, shape := Shape.NORMAL) -> void:
 		var spark_velocity := Ballistics.velocity(v, k, g, t) * 0.12 + _random_direction() * randf_range(10.0, 45.0)
 		_spawn(Kind.EMBER, Ballistics.position(from, v, k, g, t), spark_velocity,
 				now + t, randf_range(0.25, 0.7), GOLD * randf_range(0.4, 0.8), randf_range(0.9, 1.5))
-	_rockets.append({time = now + duration, position = target, shape = shape})
+	_rockets.append({time = now + duration, position = target, shape = shape, burst = burst})
 	rocket_launched.emit()
 
 
@@ -481,7 +495,11 @@ func _update_rockets() -> void:
 		if now >= _rockets[i].time:
 			var target: Vector3 = _rockets[i].position
 			var shape: Shape = _rockets[i].shape
+			var burst: Callable = _rockets[i].burst
 			_rockets.remove_at(i)
+			if burst.is_valid():
+				burst.call(target)
+				continue
 			match shape:
 				Shape.HEART:
 					_burst_heart(target)

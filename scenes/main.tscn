@@ -156,3 +156,13 @@ custom_minimum_size = Vector2(0, 40)
 focus_mode = 0
 text = "Näytä tasatunti"
 flat = true
+
+[node name="Salvo" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä 12 minuutin raketit"
+flat = true
