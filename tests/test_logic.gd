@@ -58,6 +58,14 @@ func _init() -> void:
 	show.free()
 	_check("twelfth minutes", range(60).filter(func(m: int) -> bool: return Salvo.is_due(m * 60.0 + 0.01)) == [0, 12, 24, 36, 48])
 
+	# Every greeting must be possible to write in the show.
+	var drawer := Fireworks.new()
+	root.add_child(drawer)
+	for language in Languages.ALL:
+		for character: String in language.greeting:
+			_check("%s in %s" % [character, language.name], character == " " or drawer.supports(character))
+	drawer.free()
+
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
 

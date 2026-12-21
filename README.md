@@ -4,6 +4,8 @@ Selaimessa toimiva ilotulitustervehdys (Godot 4.7, GDScript). Kirjoita teksti, n
 ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pallot
 osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
+- Aloitusnäytön kieli vaihtuu lipusta: suomi, ruotsi, englanti, puola, viro, norja,
+  tanska, saksa, ranska, espanja tai ukraina.
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
 - **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
   ja räjähtää siellä.

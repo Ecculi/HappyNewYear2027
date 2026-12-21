@@ -3,6 +3,8 @@ extends Node2D
 
 const MAX_LENGTH := 200
 const BAR_VISIBLE_SECONDS := 3.5
+# Six fit side by side, with room for a finger around each.
+const FLAG_SIZE := Vector2(46, 38)
 # A press that moves less than this part of the shorter screen side is a click.
 const MIN_DRAG := 0.06
 
@@ -14,6 +16,8 @@ var _press_position := Vector2.ZERO
 @onready var _fireworks: Fireworks = $Fireworks
 @onready var _sounds: Sounds = $Sounds
 @onready var _prompt: Control = %Prompt
+@onready var _flags: Control = %Flags
+@onready var _title: Label = %Title
 @onready var _edit: TextEdit = %Edit
 @onready var _start: Button = %Start
 @onready var _bar: Control = %Bar
@@ -34,6 +38,7 @@ func _ready() -> void:
 	_fireworks.text_hit.connect(_sounds.hit)
 	_fireworks.comet_launched.connect(_sounds.comet)
 	_fireworks.minute_struck.connect(_sounds.finale)
+	_add_flags()
 	_edit.text_changed.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
@@ -93,6 +98,32 @@ func _launch_drawn(from: Vector2, to: Vector2) -> void:
 		_fireworks.launch_at(to)
 	else:
 		_fireworks.launch_along(from, to)
+
+
+func _add_flags() -> void:
+	for i in Languages.ALL.size():
+		var flag := TextureButton.new()
+		flag.texture_normal = Languages.ALL[i].flag
+		flag.ignore_texture_size = true
+		flag.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		flag.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		flag.custom_minimum_size = FLAG_SIZE
+		flag.tooltip_text = Languages.ALL[i].name
+		flag.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		# The text field keeps the keyboard.
+		flag.focus_mode = Control.FOCUS_NONE
+		flag.pressed.connect(_choose_language.bind(i))
+		_flags.add_child(flag)
+	_choose_language(0)
+
+
+func _choose_language(index: int) -> void:
+	var language := Languages.ALL[index]
+	_title.text = language.title
+	_edit.placeholder_text = language.greeting
+	_start.text = language.start
+	for i in _flags.get_child_count():
+		_flags.get_child(i).modulate.a = 1.0 if i == index else 0.45
 
 
 func _show_prompt() -> void:
