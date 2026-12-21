@@ -1,0 +1,30 @@
+# Hyvää uutta vuotta 2027
+
+Selaimessa toimiva ilotulitustervehdys (Godot 4.7, GDScript). Kirjoita teksti, niin
+ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pallot
+osuvat kirjaimiin ja hajoavat sirpaleiksi.
+
+- **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
+- **Kopioi linkki** antaa osoitteen, joka avaa saman tervehdyksen suoraan.
+  Teksti on vain koodattu linkkiin, ei salattu.
+- **Ctrl+Enter** aloittaa, **Esc** palaa tekstin syöttöön.
+
+## Julkaisu
+
+Jokainen push `main`-haaraan vie projektin webiin ja julkaisee sen
+(`.github/workflows/pages.yml`). Kertaalleen tarvitaan asetus
+**Settings → Pages → Source: GitHub Actions**.
+
+Paikallinen web-vienti vaatii tavallisen Godotin (ei .NET-versiota) ja sen vientipohjat.
+Muokkaus ja ajo editorissa onnistuvat kummallakin.
+
+## Rakenne
+
+| Tiedosto | Sisältö |
+| --- | --- |
+| `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
+| `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
+| `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
+| `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |
+| `tools/generate_sounds.py` | Luo äänitiedostot |
+| `tests/test_logic.gd` | Testit: `godot --headless --path . --script tests/test_logic.gd` |

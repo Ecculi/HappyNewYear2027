@@ -1,0 +1,42 @@
+extends SceneTree
+## Run: godot --headless --path . --script tests/test_logic.gd
+
+var _failures := 0
+
+
+func _init() -> void:
+	var p0 := Vector3(10, 20, 90)
+	var v0 := Vector3(300, -250, -400)
+	var k := 1.6
+	var g := 120.0
+	# The closed form agrees with stepping the equation of motion.
+	var p := p0
+	var v := v0
+	for i in 20000:
+		v += (Vector3(0, g, 0) - v * k) * 0.0001
+		p += v * 0.0001
+	_check("position", p.distance_to(Ballistics.position(p0, v0, k, g, 2.0)) < 0.2)
+	_check("velocity", v.distance_to(Ballistics.velocity(v0, k, g, 2.0)) < 0.2)
+
+	var t := Ballistics.plane_crossing_time(p0.z, v0.z, k)
+	_check("crossing", absf(Ballistics.position(p0, v0, k, g, t).z) < 0.01)
+	_check("moving away", Ballistics.plane_crossing_time(90, 400, k) == INF)
+	_check("stopped by drag", Ballistics.plane_crossing_time(90, -100, k) == INF)
+
+	var target := Vector3(-50, -200, 90)
+	var aim := Ballistics.velocity_to_reach(p0, target, 0.5, 300, 2.0)
+	_check("rocket aim", Ballistics.position(p0, aim, 0.5, 300, 2.0).distance_to(target) < 0.05)
+
+	for message: String in ["Hyvää uutta vuotta!\nÄiti & Isä", "a", "ab", "abc", "?>~ÿ"]:
+		var code := ShareLink.encode(message)
+		_check("share link " + code, ShareLink.decode(code) == message)
+	_check("rejects junk", ShareLink.decode("');alert(1)//") == "")
+
+	print("FAILED: %d" % _failures if _failures else "All tests passed")
+	quit(1 if _failures else 0)
+
+
+func _check(label: String, ok: bool) -> void:
+	if not ok:
+		_failures += 1
+		printerr("FAIL: ", label)

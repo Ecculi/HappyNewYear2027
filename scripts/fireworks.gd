@@ -1,0 +1,495 @@
+class_name Fireworks
+extends Node2D
+## The show: rockets, bursts and their collisions with the text.
+##
+## World units: origin in the middle of the screen, the view is 1000 units tall
+## (or 700 wide on narrow screens). See Ballistics for the axes.
+
+signal rocket_launched
+signal shell_burst(strength: float, distance: float)
+signal stars_crackled
+signal text_hit
+
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP }
+
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04]
+
+const CAMERA_DISTANCE := 1400.0
+const POOL_SIZE := 6000
+const TRAIL_SEGMENTS := 10
+const MAX_LIGHTS := 12
+const MASK_SCALE := 0.5
+const MAX_ROCKETS := 12
+
+const PALETTE: Array[Color] = [
+	Color(1.0, 0.16, 0.14), Color(1.0, 0.45, 0.08), Color(1.0, 0.78, 0.22),
+	Color(0.25, 1.0, 0.32), Color(0.12, 0.85, 1.0), Color(0.25, 0.4, 1.0),
+	Color(0.72, 0.28, 1.0), Color(1.0, 0.25, 0.65), Color(0.95, 0.95, 1.0),
+]
+const GOLD := Color(1.0, 0.62, 0.22)
+
+var running := false
+var now := 0.0
+
+var _multimesh := MultiMesh.new()
+var _back_material := ShaderMaterial.new()
+var _front_material := ShaderMaterial.new()
+var _sky_material := ShaderMaterial.new()
+var _sky := ColorRect.new()
+var _text := TextLayer.new()
+var _mask_viewport := SubViewport.new()
+var _mask_text := TextLayer.new()
+
+var _message := ""
+var _view := Vector2(1280, 720)
+var _scale := 1.0
+var _mask := PackedByteArray()
+var _mask_size := Vector2i.ZERO
+var _mask_request := 0
+
+# CPU copy of the flight parameters, needed when a star hits something.
+var _next := 0
+var _p0 := PackedVector3Array()
+var _v0 := PackedVector3Array()
+var _birth := PackedFloat64Array()
+var _end := PackedFloat32Array()
+var _kind := PackedInt32Array()
+var _color := PackedColorArray()
+
+var _rockets: Array[Dictionary] = []
+var _impacts: Array[Dictionary] = []
+var _crackles: Array[Dictionary] = []
+var _lights: Array[Dictionary] = []
+var _next_launch := 0.0
+var _launch_count := 0
+var _last_click := -1.0
+
+
+func _ready() -> void:
+	_p0.resize(POOL_SIZE)
+	_v0.resize(POOL_SIZE)
+	_birth.resize(POOL_SIZE)
+	_end.resize(POOL_SIZE)
+	_kind.resize(POOL_SIZE)
+	_color.resize(POOL_SIZE)
+
+	_multimesh.transform_format = MultiMesh.TRANSFORM_2D
+	_multimesh.use_colors = true
+	_multimesh.use_custom_data = true
+	_multimesh.mesh = _build_star_mesh()
+	_multimesh.custom_aabb = AABB(Vector3(-1e6, -1e6, -1), Vector3(2e6, 2e6, 2))
+	_multimesh.instance_count = POOL_SIZE
+	_clear_stars()
+
+	_sky_material.shader = preload("res://shaders/sky.gdshader")
+	_sky.material = _sky_material
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var font := FontVariation.new()
+	font.base_font = ThemeDB.fallback_font
+	font.variation_embolden = 0.9
+	_text.font = font
+	_mask_text.font = font
+	_mask_text.color = Color.WHITE
+	_mask_text.scale = Vector2.ONE * MASK_SCALE
+	_mask_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_mask_viewport.add_child(_mask_text)
+	add_child(_mask_viewport)
+
+	# Order matters: the text covers what is behind it, not what is in front.
+	add_child(_sky)
+	_add_star_layer(_back_material, -1.0)
+	add_child(_text)
+	_add_star_layer(_front_material, 1.0)
+
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func start(message: String) -> void:
+	_message = message
+	_clear_stars()
+	_rockets.clear()
+	_impacts.clear()
+	_crackles.clear()
+	_lights.clear()
+	_launch_count = 0
+	_next_launch = now + 0.6
+	running = true
+	_text.visible = true
+	_layout()
+
+
+func stop() -> void:
+	running = false
+	_text.visible = false
+
+
+## Characters the font cannot draw (emoji, mostly) would show up as empty boxes.
+func supports(character: String) -> bool:
+	return character == "\n" or ThemeDB.fallback_font.has_char(character.unicode_at(0))
+
+
+func launch_at(screen_position: Vector2) -> void:
+	if now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+		return
+	_last_click = now
+	var in_front := randf() < 0.5
+	var z := randf_range(70.0, 130.0) if in_front else randf_range(-420.0, -200.0)
+	# Undo the perspective so the shell opens exactly under the pointer.
+	var world := (screen_position - _view * 0.5) / (_scale * _perspective(z))
+	_launch(Vector3(world.x, world.y, z))
+
+
+func _process(delta: float) -> void:
+	# A background tab must not come back as one giant step.
+	now += minf(delta, 0.05)
+	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS:
+		_launch(_pick_target())
+		_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
+	_update_rockets()
+	_update_impacts()
+	_update_crackles()
+	_update_lights()
+	_back_material.set_shader_parameter("now", now)
+	_front_material.set_shader_parameter("now", now)
+
+
+# --- Launching -----------------------------------------------------------------
+
+func _pick_target() -> Vector3:
+	var half := _view / _scale * 0.5
+	var text_half := _text.bounds.size / _scale * 0.5
+	_launch_count += 1
+	# The first shell opens behind the middle of the text and reveals it.
+	if _launch_count == 1:
+		return Vector3(0.0, -40.0, -300.0)
+	if _launch_count % 2 == 0:
+		return Vector3(
+				randf_range(-text_half.x, text_half.x) * 0.9,
+				randf_range(-text_half.y, text_half.y) * 0.9 - 30.0,
+				randf_range(70.0, 130.0))
+	return Vector3(
+			randf_range(-half.x, half.x) * 0.85,
+			randf_range(-half.y * 0.75, half.y * 0.2),
+			randf_range(-480.0, -200.0))
+
+
+func _launch(target: Vector3) -> void:
+	var duration := randf_range(1.7, 2.3)
+	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
+	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
+	var k := DRAG[Kind.ROCKET]
+	var g := GRAVITY[Kind.ROCKET]
+	var v := Ballistics.velocity_to_reach(from, target, k, g, duration)
+	_spawn(Kind.ROCKET, from, v, now, duration, Color(1.0, 0.75, 0.45) * 0.8, 2.6)
+
+	# The exhaust is known in advance, so its sparks get birth times in the future.
+	var sparks := int(duration * 32.0)
+	for i in sparks:
+		var t := duration * (i + randf()) / sparks
+		var spark_velocity := Ballistics.velocity(v, k, g, t) * 0.12 + _random_direction() * randf_range(10.0, 45.0)
+		_spawn(Kind.EMBER, Ballistics.position(from, v, k, g, t), spark_velocity,
+				now + t, randf_range(0.25, 0.7), GOLD * randf_range(0.4, 0.8), randf_range(0.9, 1.5))
+	_rockets.append({time = now + duration, position = target})
+	rocket_launched.emit()
+
+
+func _update_rockets() -> void:
+	for i in range(_rockets.size() - 1, -1, -1):
+		if now >= _rockets[i].time:
+			var target: Vector3 = _rockets[i].position
+			_rockets.remove_at(i)
+			_burst(target)
+
+
+# --- Bursts --------------------------------------------------------------------
+
+func _burst(at: Vector3) -> void:
+	var in_front := at.z > 0.0
+	var color: Color = PALETTE.pick_random()
+	var second := color
+	if randf() < 0.45:
+		second = PALETTE.pick_random()
+	var kind: Kind = [Kind.PEONY, Kind.PEONY, Kind.CHRYSANTHEMUM, Kind.CHRYSANTHEMUM, Kind.WILLOW, Kind.CRACKLE].pick_random()
+	var count := 170
+	var radius := randf_range(320.0, 440.0)
+	var life := 1.9
+	match kind:
+		Kind.CHRYSANTHEMUM:
+			life = 2.3
+		Kind.WILLOW:
+			count = 130
+			life = 3.3
+			color = GOLD
+			second = GOLD
+		Kind.CRACKLE:
+			life = 1.7
+	if in_front:
+		radius *= 0.85
+	var speed := radius * DRAG[kind]
+
+	if kind == Kind.PEONY and randf() < 0.35:
+		# A ring with a small core.
+		var ring := Basis(_random_direction(), randf() * TAU)
+		for i in 70:
+			var angle := TAU * i / 70.0
+			_star(kind, at, ring * Vector3(cos(angle), sin(angle), 0.0) * speed * randf_range(0.98, 1.02), life, color)
+		for i in 70:
+			_star(kind, at, _sphere_direction(i, 70) * speed * 0.45 * randf_range(0.9, 1.1), life * 0.9, second)
+	else:
+		for i in count:
+			var inner := i % 3 == 0
+			var star_speed := speed * randf_range(0.93, 1.05) * (0.6 if inner else 1.0)
+			_star(kind, at, _sphere_direction(i, count) * star_speed, life, second if inner else color)
+
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, 26.0 if in_front else 46.0)
+	_lights.append({
+		time = now, position = at, color = color.lerp(second, 0.35),
+		power = 0.55 if in_front else 1.0, decay = life * 0.5,
+	})
+	if _lights.size() > MAX_LIGHTS:
+		_lights.pop_front()
+	shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
+
+
+func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color) -> void:
+	# Turn most stars of a front shell towards the text. Mirroring z keeps the
+	# burst round on screen but gives plenty of collisions.
+	if at.z > 0.0 and v.z > 0.0 and randf() < 0.7:
+		v.z = -v.z
+	life *= randf_range(0.82, 1.12)
+	var index := _spawn(kind, at, v, now, life, color, randf_range(2.6, 3.5))
+	var crossing := Ballistics.plane_crossing_time(at.z, v.z, DRAG[kind])
+	if crossing < life * 0.95:
+		_impacts.append({time = now + crossing, index = index, birth = now, age = crossing})
+	if kind == Kind.CRACKLE:
+		_crackles.append({time = now + life, index = index, birth = now, age = life})
+
+
+# --- Collisions ----------------------------------------------------------------
+
+func _update_impacts() -> void:
+	var hits := 0
+	for i in range(_impacts.size() - 1, -1, -1):
+		var event := _impacts[i]
+		if now < event.time:
+			continue
+		_impacts[i] = _impacts[-1]
+		_impacts.pop_back()
+		if running and _birth[event.index] == event.birth and _shatter(event.index, event.age):
+			hits += 1
+	if hits > 0:
+		text_hit.emit()
+
+
+## The star reached the text plane. If there is a letter there it breaks up.
+func _shatter(index: int, age: float) -> bool:
+	var k := DRAG[_kind[index]]
+	var g := GRAVITY[_kind[index]]
+	var at := Ballistics.position(_p0[index], _v0[index], k, g, age)
+	if not _is_letter(Vector2(at.x, at.y)):
+		return false
+	_end[index] = age
+	_write_motion(index)
+
+	var from_side := signf(_p0[index].z)
+	var incoming := Ballistics.velocity(_v0[index], k, g, age)
+	var speed := incoming.length()
+	# The letter takes most of the normal speed, friction part of the tangential.
+	var rebound := Vector3(incoming.x * 0.5, incoming.y * 0.5, -incoming.z * 0.35)
+	at.z = from_side
+	var color := _color[index]
+	var pieces := clampi(int(speed / 60.0) + randi_range(3, 4), 5, 10)
+	for i in pieces:
+		var spray := _random_direction()
+		spray.z = absf(spray.z) * from_side
+		var v := rebound + spray * (70.0 + speed * randf_range(0.2, 0.65))
+		_spawn(Kind.FRAGMENT, at, v, now, randf_range(0.6, 1.5),
+				color.lerp(Color.WHITE, randf_range(0.1, 0.6)), randf_range(1.5, 2.5))
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.22, color.lerp(Color.WHITE, 0.5), 9.0)
+	return true
+
+
+func _update_crackles() -> void:
+	var crackled := false
+	for i in range(_crackles.size() - 1, -1, -1):
+		var event := _crackles[i]
+		if now < event.time:
+			continue
+		_crackles[i] = _crackles[-1]
+		_crackles.pop_back()
+		var index: int = event.index
+		# Skip stars that already broke on the text.
+		if _birth[index] != event.birth or _end[index] < event.age - 0.001:
+			continue
+		var at := Ballistics.position(_p0[index], _v0[index], DRAG[Kind.CRACKLE], GRAVITY[Kind.CRACKLE], event.age)
+		for j in 4:
+			_spawn(Kind.POP, at, _random_direction() * randf_range(120.0, 260.0),
+					now + randf() * 0.12, randf_range(0.12, 0.3), Color(1.0, 0.92, 0.7), 1.6)
+		crackled = true
+	if crackled:
+		stars_crackled.emit()
+
+
+func _is_letter(world: Vector2) -> bool:
+	var p := Vector2i(((world * _scale + _view * 0.5) * MASK_SCALE).floor())
+	if p.x < 0 or p.y < 0 or p.x >= _mask_size.x or p.y >= _mask_size.y:
+		return false
+	return _mask[p.y * _mask_size.x + p.x] > 127
+
+
+# --- Lights --------------------------------------------------------------------
+
+func _update_lights() -> void:
+	var positions := PackedVector4Array()
+	var colors := PackedVector4Array()
+	positions.resize(MAX_LIGHTS)
+	colors.resize(MAX_LIGHTS)
+	for i in range(_lights.size() - 1, -1, -1):
+		var light := _lights[i]
+		var age: float = now - light.time
+		var level: float = light.power * minf(age / 0.05, 1.0) * exp(-age / light.decay)
+		if age > 0.2 and level < 0.002:
+			_lights.remove_at(i)
+	for i in _lights.size():
+		var light := _lights[i]
+		var age: float = now - light.time
+		var level: float = light.power * minf(age / 0.05, 1.0) * exp(-age / light.decay)
+		var at: Vector3 = light.position
+		var screen := _view * 0.5 + Vector2(at.x, at.y + 25.0 * age) * _scale * _perspective(at.z)
+		var color: Color = light.color
+		positions[i] = Vector4(screen.x, screen.y, (680.0 + 110.0 * age) * _scale, 0.0)
+		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
+	_sky_material.set_shader_parameter("light_pos", positions)
+	_sky_material.set_shader_parameter("light_color", colors)
+	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
+
+
+# --- Star pool -----------------------------------------------------------------
+
+func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color: Color, size: float) -> int:
+	var index := _next
+	_next = (_next + 1) % POOL_SIZE
+	_p0[index] = p
+	_v0[index] = v
+	_birth[index] = birth
+	_end[index] = life
+	_kind[index] = kind
+	_color[index] = color
+	_write_motion(index)
+	_multimesh.set_instance_custom_data(index, Color(p.z, v.z, life, kind + randf() * 0.9 + 0.05))
+	_multimesh.set_instance_color(index, Color(color.r, color.g, color.b, size))
+	return index
+
+
+func _write_motion(index: int) -> void:
+	var p := _p0[index]
+	var v := _v0[index]
+	_multimesh.set_instance_transform_2d(index, Transform2D(
+			Vector2(v.x, v.y), Vector2(_birth[index], _end[index]), Vector2(p.x, p.y)))
+
+
+func _clear_stars() -> void:
+	for i in POOL_SIZE:
+		_birth[i] = -1000.0
+		_multimesh.set_instance_transform_2d(i, Transform2D(Vector2.ZERO, Vector2(-1000.0, 0.0), Vector2.ZERO))
+		_multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
+
+
+## One instance is a tapered trail strip plus a quad for the glowing ball.
+## VERTEX.x tells which part it is; UV carries the shape. See stars.gdshader.
+func _build_star_mesh() -> ArrayMesh:
+	var vertices := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for i in TRAIL_SEGMENTS + 1:
+		var u := float(i) / TRAIL_SEGMENTS
+		for edge: float in [-1.0, 1.0]:
+			vertices.append(Vector2.ZERO)
+			uvs.append(Vector2(u, edge))
+		if i < TRAIL_SEGMENTS:
+			var a := i * 2
+			indices.append_array([a, a + 1, a + 2, a + 2, a + 1, a + 3])
+	var b := vertices.size()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		vertices.append(Vector2(1.0, 0.0))
+		uvs.append(corner)
+	indices.append_array([b, b + 1, b + 2, b + 2, b + 1, b + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _add_star_layer(layer_material: ShaderMaterial, side: float) -> void:
+	layer_material.shader = preload("res://shaders/stars.gdshader")
+	layer_material.set_shader_parameter("side", side)
+	layer_material.set_shader_parameter("camera_distance", CAMERA_DISTANCE)
+	layer_material.set_shader_parameter("kind_drag", DRAG)
+	layer_material.set_shader_parameter("kind_gravity", GRAVITY)
+	layer_material.set_shader_parameter("kind_trail", TRAIL)
+	var layer := MultiMeshInstance2D.new()
+	layer.multimesh = _multimesh
+	layer.material = layer_material
+	add_child(layer)
+	# Instance transforms hold flight data, so automatic culling would be wrong.
+	RenderingServer.canvas_item_set_custom_rect(layer.get_canvas_item(), true, Rect2(-1e6, -1e6, 2e6, 2e6))
+
+
+# --- Layout --------------------------------------------------------------------
+
+func _perspective(z: float) -> float:
+	return CAMERA_DISTANCE / (CAMERA_DISTANCE - z)
+
+
+func _layout() -> void:
+	_view = get_viewport_rect().size
+	_scale = minf(_view.y / 1000.0, _view.x / 700.0)
+	_sky.size = _view
+	_sky_material.set_shader_parameter("size", _view)
+	_sky_material.set_shader_parameter("view_scale", _scale)
+	for star_material: ShaderMaterial in [_back_material, _front_material]:
+		star_material.set_shader_parameter("center", _view * 0.5)
+		star_material.set_shader_parameter("view_scale", _scale)
+	if not _message.is_empty():
+		_text.fit(_message, _view)
+		_mask_text.fit(_message, _view)
+		_update_mask()
+
+
+## Renders the text once off-screen and keeps its pixels for collision tests.
+func _update_mask() -> void:
+	_mask_request += 1
+	var request := _mask_request
+	_mask_viewport.size = Vector2i((_view * MASK_SCALE).ceil()).max(Vector2i(2, 2))
+	_mask_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if request != _mask_request:
+		return
+	var image := _mask_viewport.get_texture().get_image()
+	image.convert(Image.FORMAT_L8)
+	_mask = image.get_data()
+	_mask_size = image.get_size()
+
+
+func _random_direction() -> Vector3:
+	var z := randf_range(-1.0, 1.0)
+	var angle := randf() * TAU
+	var r := sqrt(1.0 - z * z)
+	return Vector3(cos(angle) * r, sin(angle) * r, z)
+
+
+## Evenly spread directions (Fibonacci sphere) with a little irregularity.
+func _sphere_direction(i: int, count: int) -> Vector3:
+	var y := 1.0 - 2.0 * (i + 0.5) / count
+	var angle := i * 2.399963
+	var r := sqrt(1.0 - y * y)
+	return (Vector3(cos(angle) * r, y, sin(angle) * r) + _random_direction() * 0.07).normalized()

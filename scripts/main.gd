@@ -1,0 +1,128 @@
+extends Node2D
+## Switches between the text prompt and the show.
+
+const MAX_LENGTH := 200
+const BAR_VISIBLE_SECONDS := 3.5
+
+var _message := ""
+var _bar_timer := 0.0
+
+@onready var _fireworks: Fireworks = $Fireworks
+@onready var _sounds: Sounds = $Sounds
+@onready var _prompt: Control = %Prompt
+@onready var _edit: TextEdit = %Edit
+@onready var _start: Button = %Start
+@onready var _bar: Control = %Bar
+@onready var _copy: Button = %Copy
+@onready var _mute: Button = %Mute
+
+
+func _ready() -> void:
+	if OS.has_feature("web"):
+		_apply_pixel_ratio()
+		get_window().size_changed.connect(_apply_pixel_ratio)
+	_fireworks.rocket_launched.connect(_sounds.launch)
+	_fireworks.shell_burst.connect(_sounds.boom)
+	_fireworks.stars_crackled.connect(_sounds.crackle)
+	_fireworks.text_hit.connect(_sounds.hit)
+	_edit.text_changed.connect(_on_text_changed)
+	_start.pressed.connect(_on_start)
+	_copy.pressed.connect(_on_copy)
+	_mute.pressed.connect(_on_mute)
+	%New.pressed.connect(_show_prompt)
+
+	var shared := _clean(ShareLink.read_from_page())
+	if shared.is_empty():
+		_show_prompt()
+	else:
+		_begin(shared)
+
+
+func _process(delta: float) -> void:
+	if _bar.visible:
+		_bar_timer -= delta
+		var target := 1.0 if _bar_timer > 0.0 else 0.0
+		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_bar_timer = BAR_VISIBLE_SECONDS
+	if _prompt.visible and event is InputEventKey and event.pressed and event.ctrl_pressed \
+			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		get_viewport().set_input_as_handled()
+		_on_start()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _fireworks.running:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_fireworks.launch_at(event.position)
+	elif event.is_action_pressed("ui_cancel"):
+		_show_prompt()
+
+
+func _show_prompt() -> void:
+	_fireworks.stop()
+	ShareLink.write_to_page("")
+	_bar.hide()
+	_prompt.show()
+	_edit.text = _message
+	_on_text_changed()
+	# On phones focusing here would pop up the keyboard uninvited.
+	if not DisplayServer.is_touchscreen_available():
+		_edit.grab_focus()
+
+
+func _on_start() -> void:
+	var message := _clean(_edit.text)
+	if not message.is_empty():
+		_begin(message)
+
+
+func _begin(message: String) -> void:
+	_message = message
+	_edit.release_focus()
+	_prompt.hide()
+	_bar.show()
+	_bar.modulate.a = 1.0
+	_bar_timer = BAR_VISIBLE_SECONDS
+	ShareLink.write_to_page(message)
+	_fireworks.start(message)
+
+
+func _on_text_changed() -> void:
+	if _edit.text.length() > MAX_LENGTH:
+		var line := _edit.get_caret_line()
+		var column := _edit.get_caret_column()
+		_edit.text = _edit.text.left(MAX_LENGTH)
+		_edit.set_caret_line(line)
+		_edit.set_caret_column(column)
+	_start.disabled = _clean(_edit.text).is_empty()
+
+
+func _on_copy() -> void:
+	ShareLink.copy(_message)
+	_copy.text = "Kopioitu!"
+	await get_tree().create_timer(1.6).timeout
+	_copy.text = "Kopioi linkki"
+
+
+func _on_mute() -> void:
+	_sounds.muted = not _sounds.muted
+	_mute.text = "Äänet päälle" if _sounds.muted else "Mykistä"
+
+
+func _clean(raw: String) -> String:
+	var result := ""
+	for character in raw.replace("\r", "").replace("\t", " ").left(MAX_LENGTH):
+		if _fireworks.supports(character):
+			result += character
+	return result.strip_edges()
+
+
+func _apply_pixel_ratio() -> void:
+	var ratio := maxf(DisplayServer.screen_get_scale(), 1.0)
+	if not is_equal_approx(get_window().content_scale_factor, ratio):
+		get_window().content_scale_factor = ratio

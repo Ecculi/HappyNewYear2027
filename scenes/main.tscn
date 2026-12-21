@@ -1,0 +1,131 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/fireworks.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/sounds.gd" id="3"]
+
+[sub_resource type="StyleBoxFlat" id="field"]
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+bg_color = Color(0.07, 0.07, 0.1, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.36, 0.36, 0.44, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="field_focus"]
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.78, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="start"]
+content_margin_top = 13.0
+content_margin_bottom = 13.0
+bg_color = Color(1, 0.78, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="start_disabled"]
+content_margin_top = 13.0
+content_margin_bottom = 13.0
+bg_color = Color(0.16, 0.16, 0.2, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Fireworks" type="Node2D" parent="."]
+script = ExtResource("2")
+
+[node name="Sounds" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Prompt" type="CenterContainer" parent="UI"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Column" type="VBoxContainer" parent="UI/Prompt"]
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="UI/Prompt/Column"]
+theme_override_font_sizes/font_size = 24
+text = "Kirjoita tervehdyksesi"
+
+[node name="Edit" type="TextEdit" parent="UI/Prompt/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 130)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("field")
+theme_override_styles/focus = SubResource("field_focus")
+placeholder_text = "Hyvää uutta vuotta 2027!"
+wrap_mode = 1
+
+[node name="Start" type="Button" parent="UI/Prompt/Column"]
+unique_name_in_owner = true
+theme_override_colors/font_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_colors/font_hover_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_colors/font_pressed_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_colors/font_focus_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("start")
+theme_override_styles/hover = SubResource("start")
+theme_override_styles/pressed = SubResource("start")
+theme_override_styles/disabled = SubResource("start_disabled")
+text = "Aloita ilotulitus"
+
+[node name="Bar" type="HBoxContainer" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -12.0
+offset_top = 12.0
+offset_right = -12.0
+grow_horizontal = 0
+theme_override_constants/separation = 4
+
+[node name="Copy" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Kopioi linkki"
+flat = true
+
+[node name="Mute" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Mykistä"
+flat = true
+
+[node name="New" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Uusi teksti"
+flat = true
