@@ -12,12 +12,12 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP }
 enum Shape { NORMAL, HEART, SWIRL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -44,6 +44,9 @@ const PALETTE: Array[Color] = [
 	Color(0.72, 0.28, 1.0), Color(1.0, 0.25, 0.65), Color(0.95, 0.95, 1.0),
 ]
 const EMOJI: Font = preload("res://fonts/noto_emoji_bold.woff2")
+# The stars of a drawn rocket keep a part of its speed. It grows more slowly towards
+# this limit, so that the burst of the fastest rocket still stays on the screen.
+const MAX_CARRY := 1100.0
 const GOLD := Color(1.0, 0.62, 0.22)
 # How many of the ordinary rockets carry a special shell.
 const SPECIAL_SHARE := 0.55
@@ -93,12 +96,16 @@ var _next_launch := 0.0
 var _launch_count := 0
 var _next_heart := 0
 var _next_swirl := 0
+var _next_corkscrew := 0
 var _last_click := -1.0
 var _minute := 0
 var _comet_minute := 0
 # Later parts of the hour's display: {time, action}.
 var _volleys: Array[Dictionary] = []
 var _salvo := Salvo.new(self)
+var _corkscrew := Corkscrew.new(self)
+# Speed of the rocket that is bursting right now; its stars keep it.
+var _carry := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -174,6 +181,7 @@ func start(message: String) -> void:
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
 	_next_swirl = randi_range(8, 10)
+	_next_corkscrew = randi_range(3, 5)
 	_next_launch = now + 0.6
 	_minute = _current_minute()
 	running = true
@@ -207,15 +215,16 @@ func launch_at(screen_position: Vector2) -> void:
 		_launch(_under_pointer(screen_position, _pick_click_depth()))
 
 
-## A rocket that flies along the line drawn on the screen and bursts at its end.
-func launch_along(screen_from: Vector2, screen_to: Vector2) -> void:
+## A rocket that flies along the line drawn on the screen, as fast as it was drawn,
+## and bursts at its end.
+func launch_along(screen_from: Vector2, screen_to: Vector2, seconds: float) -> void:
 	if not _accepts_click():
 		return
 	var z := _pick_click_depth()
 	var from := _under_pointer(screen_from, z)
 	var target := _under_pointer(screen_to, z)
 	# Fast and heavy like a comet, so gravity hardly bends the line.
-	var duration := clampf(from.distance_to(target) / 600.0, 0.45, 1.6)
+	var duration := clampf(seconds, 0.35, 1.8)
 	_fly(Kind.COMET, from, target, duration, 3.4, Shape.NORMAL)
 
 
@@ -252,6 +261,10 @@ func _process(delta: float) -> void:
 			_next_swirl = _launch_count + randi_range(10, 15)
 			_launch(_pick_heart_target(), Shape.SWIRL)
 			_next_launch = now + 3.8
+		elif _launch_count >= _next_corkscrew:
+			_next_corkscrew = _launch_count + randi_range(6, 9)
+			_corkscrew.launch_next()
+			_next_launch = now + 2.4
 		else:
 			_launch(_pick_target())
 			_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
@@ -323,6 +336,12 @@ func preview_salvo() -> void:
 		return
 	_salvo.launch()
 	_next_launch = now + Salvo.SECONDS
+
+
+## For testing: the next formation of corkscrew rockets, right now.
+func preview_corkscrew() -> void:
+	if running and _rockets.size() < MAX_ROCKETS:
+		_corkscrew.launch_next()
 
 
 ## For testing: Santa takes off right now.
@@ -530,7 +549,12 @@ func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: flo
 		var spark_velocity := Ballistics.velocity(v, k, g, t) * 0.12 + _random_direction() * randf_range(10.0, 45.0)
 		_spawn(Kind.EMBER, Ballistics.position(from, v, k, g, t), spark_velocity,
 				now + t, randf_range(0.25, 0.7), GOLD * randf_range(0.4, 0.8), randf_range(0.9, 1.5))
-	_rockets.append({time = now + duration, position = target, shape = shape, burst = burst})
+	# Only a drawn rocket is still fast when it bursts; the others open at the top.
+	var carry := Vector3.ZERO
+	if kind == Kind.COMET:
+		var speed := Ballistics.velocity(v, k, g, duration)
+		carry = speed.normalized() * MAX_CARRY * (1.0 - exp(-speed.length() / 1800.0))
+	_rockets.append({time = now + duration, position = target, shape = shape, burst = burst, carry = carry})
 	rocket_launched.emit()
 
 
@@ -550,9 +574,11 @@ func _update_rockets() -> void:
 			var target: Vector3 = _rockets[i].position
 			var shape: Shape = _rockets[i].shape
 			var burst: Callable = _rockets[i].burst
+			_carry = _rockets[i].carry
 			_rockets.remove_at(i)
 			if burst.is_valid():
 				burst.call(target)
+				_carry = Vector3.ZERO
 				continue
 			match shape:
 				Shape.HEART:
@@ -561,6 +587,7 @@ func _update_rockets() -> void:
 					_burst_swirl(target)
 				_:
 					_burst(target)
+			_carry = Vector3.ZERO
 
 
 # --- Bursts --------------------------------------------------------------------
@@ -711,6 +738,7 @@ func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size 
 	# burst round on screen but gives plenty of collisions.
 	if at.z > 0.0 and v.z > 0.0 and randf() < 0.7:
 		v.z = -v.z
+	v += _carry
 	life *= randf_range(0.82, 1.12)
 	var index := _spawn(kind, at, v, now, life, color, randf_range(2.6, 3.5) * size)
 	var crossing := Ballistics.plane_crossing_time(at.z, v.z, DRAG[kind])

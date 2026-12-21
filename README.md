@@ -10,8 +10,11 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   ilotulitus näkyy.
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
 - **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
-  ja räjähtää siellä.
+  ja räjähtää siellä. Mitä nopeammin viivan piirtää, sitä kovempaa raketti lentää ja sitä
+  pidemmälle räjähdyksen tähdet jatkavat lentosuuntaan.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
+- Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
+  tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
   risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus ja monipommi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
@@ -31,7 +34,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 ## Testaus
 
 Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista yksi laukaisee ja
-piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin raketit ja joulupukin.
+piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin raketit, kierreraketit ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
@@ -48,6 +51,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
+| `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |

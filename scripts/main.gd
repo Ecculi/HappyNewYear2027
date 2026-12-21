@@ -16,6 +16,7 @@ var _message := ""
 var _bar_timer := 0.0
 var _pressing := false
 var _press_position := Vector2.ZERO
+var _press_time := 0
 
 @onready var _fireworks: Fireworks = $Fireworks
 @onready var _sounds: Sounds = $Sounds
@@ -30,6 +31,7 @@ var _press_position := Vector2.ZERO
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
 @onready var _salvo: Button = %Salvo
+@onready var _corkscrew: Button = %Corkscrew
 @onready var _santa: Button = %Santa
 
 
@@ -58,6 +60,8 @@ func _ready() -> void:
 	_hour.pressed.connect(_fireworks.preview_hour)
 	_salvo.visible = _aurora.visible
 	_salvo.pressed.connect(_fireworks.preview_salvo)
+	_corkscrew.visible = _aurora.visible
+	_corkscrew.pressed.connect(_fireworks.preview_corkscrew)
 	_santa.visible = _aurora.visible
 	_santa.pressed.connect(_fireworks.preview_santa)
 	%New.pressed.connect(_show_prompt)
@@ -96,6 +100,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			_pressing = true
 			_press_position = event.position
+			_press_time = Time.get_ticks_msec()
 		elif _pressing:
 			_pressing = false
 			_launch_drawn(_press_position, event.position)
@@ -108,7 +113,7 @@ func _launch_drawn(from: Vector2, to: Vector2) -> void:
 	if from.distance_to(to) < minf(view.x, view.y) * MIN_DRAG:
 		_fireworks.launch_at(to)
 	else:
-		_fireworks.launch_along(from, to)
+		_fireworks.launch_along(from, to, (Time.get_ticks_msec() - _press_time) / 1000.0)
 
 
 func _add_flags() -> void:

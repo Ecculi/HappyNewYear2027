@@ -11,7 +11,7 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 19;
+const int KINDS = 21;
 const int CRACKLE = 3;
 const int FLASH = 7;
 const int DUST = 9;
@@ -19,6 +19,8 @@ const int DUST = 9;
 const int SWIRL = 12;
 const int SWIRL_DUST = 13;
 const int STROBE = 17;
+const int CORKSCREW = 19;
+const int DRIP = 20;
 
 uniform float now;
 uniform vec2 center;
@@ -37,9 +39,16 @@ varying flat vec3 v_color;
 varying flat float v_heat;
 varying flat float v_soft;
 
-vec3 path(vec3 p0, vec3 v0, float k, float g, float t) {
+// Turning offset of the corkscrew rockets. Must match scripts/corkscrew.gd.
+vec3 helix(float turn, float t) {
+	float angle = 14.0 * t;
+	return vec3(0.8 * cos(angle), sin(angle), 0.6 * cos(angle)) * turn * 44.0 * (1.0 - exp(-3.0 * t));
+}
+
+vec3 path(vec3 p0, vec3 v0, float k, float g, float turn, float t) {
 	vec3 terminal = vec3(0.0, g / k, 0.0);
-	return p0 + terminal * t + (v0 - terminal) * (1.0 - exp(-k * t)) / k;
+	vec3 p = p0 + terminal * t + (v0 - terminal) * (1.0 - exp(-k * t)) / k;
+	return turn == 0.0 ? p : p + helix(turn, t);
 }
 
 float path_z(float z0, float vz0, float k, float t) {
@@ -65,7 +74,8 @@ void vertex() {
 	float k = kind_drag[kind];
 	float g = kind_gravity[kind];
 	float trail = kind_trail[kind];
-	bool dusty = kind == DUST || kind == SWIRL_DUST;
+	bool dusty = kind == DUST || kind == SWIRL_DUST || kind == DRIP;
+	float turn = kind == CORKSCREW ? (seed > 0.5 ? 1.0 : -1.0) : 0.0;
 	float size = COLOR.a * view_scale;
 
 	v_ball = VERTEX.x;
@@ -110,16 +120,16 @@ void vertex() {
 		v_color = COLOR.rgb * glow;
 
 		if (v_ball > 0.5) {
-			vec3 p = path(p0, v0, k, g, head);
+			vec3 p = path(p0, v0, k, g, turn, head);
 			VERTEX = to_screen(p, center, view_scale) + UV * size * 5.0 * perspective(p.z);
 			v_z = p.z;
 		} else {
 			// After the end the head stays put and the tail catches up with it.
 			float tail = max(age - trail, 0.0);
 			float t = mix(head, tail, UV.x);
-			vec3 p = path(p0, v0, k, g, t);
+			vec3 p = path(p0, v0, k, g, turn, t);
 			vec2 s = to_screen(p, center, view_scale);
-			vec2 d = to_screen(path(p0, v0, k, g, t + 0.01), center, view_scale) - s;
+			vec2 d = to_screen(path(p0, v0, k, g, turn, t + 0.01), center, view_scale) - s;
 			float len = length(d);
 			vec2 n = len > 1.0e-4 ? vec2(-d.y, d.x) / len : vec2(1.0, 0.0);
 			float width = max(size * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), 0.8);

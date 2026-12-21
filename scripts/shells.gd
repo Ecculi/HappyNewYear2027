@@ -66,8 +66,8 @@ func _palm(at: Vector3, radius: float, dim: float) -> void:
 		# Sparks that fall off the comets make the branches bushy.
 		for j in 9:
 			var t := randf_range(0.15, 1.6)
-			_show._spawn(Fireworks.Kind.EMBER, _position(Fireworks.Kind.PALM, at, v, t),
-					_velocity(Fireworks.Kind.PALM, v, t) * 0.35 + _show._random_direction() * 45.0,
+			_show._spawn(Fireworks.Kind.EMBER, _position(Fireworks.Kind.PALM, at, v + _show._carry, t),
+					_velocity(Fireworks.Kind.PALM, v + _show._carry, t) * 0.35 + _show._random_direction() * 45.0,
 					_show.now + t, randf_range(0.5, 1.1), Fireworks.GOLD * dim, randf_range(1.5, 2.4))
 	# A small coloured heart in the crown.
 	var color: Color = Fireworks.PALETTE.pick_random() * dim
@@ -204,7 +204,7 @@ func _shell_of_shells(at: Vector3, radius: float, dim: float) -> void:
 	var start := randf() * TAU
 	for i in SMALL:
 		var out := Vector2.from_angle(start + TAU * i / SMALL) * randf_range(0.75, 1.0)
-		var v := Vector3(out.x, out.y, randf_range(-0.3, 0.0)) * radius * Fireworks.DRAG[KIND]
+		var v := Vector3(out.x, out.y, randf_range(-0.3, 0.0)) * radius * Fireworks.DRAG[KIND] + _show._carry
 		var t := randf_range(0.8, 1.35)
 		_spawn_until(KIND, at, v, _show.now, t, t * 2.0, Fireworks.GOLD * dim, 3.4)
 		_show._later(t, _small_burst.bind(_position(KIND, at, v, t), radius * 0.38, Fireworks.PALETTE.pick_random() * dim))
@@ -233,9 +233,9 @@ func _contrasting_pair() -> Array[Color]:
 
 
 ## Turns a velocity away from the text. The burst still looks round on the screen,
-## and its stars never reach the letters.
+## and its stars never reach the letters. Adds the speed of the rocket.
 func _away(at: Vector3, v: Vector3) -> Vector3:
-	return Vector3(v.x, v.y, absf(v.z) * signf(at.z))
+	return Vector3(v.x, v.y, absf(v.z) * signf(at.z)) + _show._carry
 
 
 ## A star that is replaced by others at the age of `end`, well before it burns out.
