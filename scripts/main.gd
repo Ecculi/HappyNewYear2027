@@ -47,6 +47,8 @@ func _ready() -> void:
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
 	_edit.text_changed.connect(_on_text_changed)
+	# The keyboard of a phone sets the whole text at once, which is a signal of its own.
+	_edit.text_set.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
 	_mute.pressed.connect(_on_mute)
