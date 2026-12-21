@@ -90,6 +90,11 @@ func reset() -> void:
 	_wait = FIRST_FLIGHT
 
 
+## For testing: takes off right now, unless already flying.
+func fly_now() -> void:
+	_wait = 0.0
+
+
 func stop() -> void:
 	flying = false
 	visible = false

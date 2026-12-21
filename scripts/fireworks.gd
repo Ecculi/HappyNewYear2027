@@ -310,6 +310,12 @@ func preview_salvo() -> void:
 	_next_launch = now + Salvo.SECONDS
 
 
+## For testing: Santa takes off right now.
+func preview_santa() -> void:
+	if running:
+		santa.fly_now()
+
+
 func _later(delay: float, action: Callable) -> void:
 	_volleys.append({time = now + delay, action = action})
 

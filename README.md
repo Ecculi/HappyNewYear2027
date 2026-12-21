@@ -29,8 +29,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 ## Testaus
 
 Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista yksi laukaisee ja
-piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen ja 12 minuutin raketit. Editorista ajettaessa napit
-näkyvät aina.
+piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin raketit ja joulupukin.
+Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
 
