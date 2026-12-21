@@ -5,6 +5,10 @@ const MAX_LENGTH := 200
 const BAR_VISIBLE_SECONDS := 3.5
 # Six fit side by side, with room for a finger around each.
 const FLAG_SIZE := Vector2(46, 38)
+# On screens lower than this, such as a phone on its side, the prompt is packed tighter.
+const LOW_SCREEN := 430.0
+const PROMPT_WIDTH := 320.0
+const WIDE_PROMPT_WIDTH := 590.0
 # A press that moves less than this part of the shorter screen side is a click.
 const MIN_DRAG := 0.06
 
@@ -26,6 +30,7 @@ var _press_position := Vector2.ZERO
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
 @onready var _salvo: Button = %Salvo
+@onready var _santa: Button = %Santa
 
 
 func _ready() -> void:
@@ -39,6 +44,8 @@ func _ready() -> void:
 	_fireworks.comet_launched.connect(_sounds.comet)
 	_fireworks.minute_struck.connect(_sounds.finale)
 	_add_flags()
+	_prompt.resized.connect(_fit_prompt)
+	_fit_prompt()
 	_edit.text_changed.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
@@ -49,6 +56,8 @@ func _ready() -> void:
 	_hour.pressed.connect(_fireworks.preview_hour)
 	_salvo.visible = _aurora.visible
 	_salvo.pressed.connect(_fireworks.preview_salvo)
+	_santa.visible = _aurora.visible
+	_santa.pressed.connect(_fireworks.preview_santa)
 	%New.pressed.connect(_show_prompt)
 	# The file is written when the page is published; see tools/write_licenses.gd.
 	%Licenses.visible = OS.has_feature("web")
@@ -122,8 +131,18 @@ func _choose_language(index: int) -> void:
 	_title.text = language.title
 	_edit.placeholder_text = language.greeting
 	_start.text = language.start
+	%Licenses.text = language.licenses
 	for i in _flags.get_child_count():
 		_flags.get_child(i).modulate.a = 1.0 if i == index else 0.45
+
+
+func _fit_prompt() -> void:
+	var low := _prompt.size.y < LOW_SCREEN
+	# Wide enough for all flags in one row.
+	var wide := low and _prompt.size.x > WIDE_PROMPT_WIDTH + 20.0
+	%Column.custom_minimum_size.x = WIDE_PROMPT_WIDTH if wide else PROMPT_WIDTH
+	%Column.add_theme_constant_override("separation", 6 if low else 16)
+	_edit.custom_minimum_size.y = 86.0 if low else 130.0
 
 
 func _show_prompt() -> void:
