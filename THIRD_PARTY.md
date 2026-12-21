@@ -12,3 +12,8 @@ page also contains the following:
 The full license texts, for exactly the Godot version in use, are published with the page:
 <https://ecculi.github.io/HappyNewYear2027/licenses.txt>. The file is written by
 `tools/write_licenses.gd`.
+
+## AI-generated images
+
+The Santa images (`images/santa*.png`) were generated with Google Gemini. To the extent
+that any copyright exists in them, they are covered by the same MIT license.
