@@ -9,6 +9,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
   suuri kultavanainen raketti räjähtää.
+- Joka viides minuutti (0, 5, 10, …) syttyvät hitaasti revontulet, jotka kestävät
+  1–2 minuuttia ja ovat joka kerta erilaiset.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
 - **Kopioi linkki** antaa osoitteen, joka avaa saman tervehdyksen suoraan.
   Teksti on vain koodattu linkkiin, ei salattu.
@@ -29,6 +31,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
+| `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |

@@ -51,6 +51,7 @@ var _back_material := ShaderMaterial.new()
 var _front_material := ShaderMaterial.new()
 var _sky_material := ShaderMaterial.new()
 var _sky := ColorRect.new()
+var _aurora := Aurora.new()
 var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
 var _mask_text := TextLayer.new()
@@ -113,6 +114,8 @@ func _ready() -> void:
 	_mask_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_mask_viewport.add_child(_mask_text)
 	add_child(_mask_viewport)
+	add_child(_aurora)
+	_sky_material.set_shader_parameter("aurora", _aurora.get_texture())
 
 	# Order matters: the text covers what is behind it, not what is in front.
 	add_child(_sky)
@@ -146,6 +149,7 @@ func start(message: String) -> void:
 func stop() -> void:
 	running = false
 	_text.visible = false
+	_aurora.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	santa.stop()
 
 
@@ -182,6 +186,7 @@ func _process(delta: float) -> void:
 	_update_rockets()
 	_update_impacts()
 	_update_crackles()
+	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	_update_lights()
 	santa.advance(minf(delta, 0.05))
 	_back_material.set_shader_parameter("now", now)
@@ -642,6 +647,7 @@ func _layout() -> void:
 	_view = get_viewport_rect().size
 	_scale = minf(_view.y / 1000.0, _view.x / 700.0)
 	_sky.size = _view
+	_aurora.layout(_view)
 	_sky_material.set_shader_parameter("size", _view)
 	_sky_material.set_shader_parameter("view_scale", _scale)
 	for star_material: ShaderMaterial in [_back_material, _front_material]:
