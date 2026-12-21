@@ -9,12 +9,13 @@ signal rocket_launched
 signal shell_burst(strength: float, distance: float)
 signal stars_crackled
 signal text_hit
+signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6000
@@ -22,6 +23,11 @@ const TRAIL_SEGMENTS := 10
 const MAX_LIGHTS := 12
 const MASK_SCALE := 0.5
 const MAX_ROCKETS := 12
+# Shells beyond this depth count as distant ones.
+const FAR_Z := -1000.0
+# The sky falls silent at this second of every minute, until the minute strikes.
+const QUIET_FROM_SECOND := 48.0
+const PAUSE_AFTER_FINALE := 6.0
 
 const PALETTE: Array[Color] = [
 	Color(1.0, 0.16, 0.14), Color(1.0, 0.45, 0.08), Color(1.0, 0.78, 0.22),
@@ -32,6 +38,8 @@ const GOLD := Color(1.0, 0.62, 0.22)
 
 var running := false
 var santa := Santa.new()
+## Wall clock in seconds; replaceable for tests.
+var clock: Callable = Time.get_unix_time_from_system
 var now := 0.0
 
 var _multimesh := MultiMesh.new()
@@ -67,6 +75,7 @@ var _next_launch := 0.0
 var _launch_count := 0
 var _next_heart := 0
 var _last_click := -1.0
+var _minute := 0
 
 
 func _ready() -> void:
@@ -122,6 +131,7 @@ func start(message: String) -> void:
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
 	_next_launch = now + 0.6
+	_minute = _current_minute()
 	running = true
 	_text.visible = true
 	_layout()
@@ -140,7 +150,7 @@ func supports(character: String) -> bool:
 
 
 func launch_at(screen_position: Vector2) -> void:
-	if now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+	if _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
 		return
 	_last_click = now
 	var in_front := randf() < 0.5
@@ -153,7 +163,9 @@ func launch_at(screen_position: Vector2) -> void:
 func _process(delta: float) -> void:
 	# A background tab must not come back as one giant step.
 	now += minf(delta, 0.05)
-	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS:
+	if running:
+		_check_minute()
+	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		if _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
 			_launch(_pick_heart_target(), true)
@@ -171,6 +183,53 @@ func _process(delta: float) -> void:
 	_front_material.set_shader_parameter("now", now)
 
 
+# --- The minute ----------------------------------------------------------------
+
+func _current_minute() -> int:
+	return floori(clock.call() / 60.0)
+
+
+func _is_quiet() -> bool:
+	# A show that starts in the quiet part still gets its opening rocket.
+	return _launch_count > 0 and fposmod(clock.call(), 60.0) >= QUIET_FROM_SECOND
+
+
+func _check_minute() -> void:
+	var minute := _current_minute()
+	if minute == _minute:
+		return
+	_minute = minute
+	# A tab that was asleep over the strike must not fire late.
+	if fposmod(clock.call(), 60.0) < 1.0:
+		_burst_finale()
+		_next_launch = now + PAUSE_AFTER_FINALE
+
+
+## One enormous shell in several layers. It opens just behind the text, and its
+## front layer breaks on the letters.
+func _burst_finale() -> void:
+	var half := _view / _scale * 0.5
+	var radius := clampf(minf(half.x, half.y) * 1.35, 480.0, 680.0)
+	var at := Vector3(0.0, -60.0, -150.0)
+	var colors := PALETTE.duplicate()
+	colors.shuffle()
+	for i in 260:
+		_star(Kind.DRIFT, at, _sphere_direction(i, 260) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
+				7.0, GOLD, 1.4)
+	for i in 200:
+		_star(Kind.CHRYSANTHEMUM, at, _sphere_direction(i, 200) * radius * 0.78 * DRAG[Kind.CHRYSANTHEMUM],
+				3.2, colors[0], 1.5)
+	for i in 110:
+		_star(Kind.CRACKLE, at, _sphere_direction(i, 110) * radius * 0.5 * DRAG[Kind.CRACKLE],
+				2.4, Color(1.0, 0.95, 0.85), 1.5)
+	for i in 140:
+		_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 140) * radius * 0.7 * DRAG[Kind.PEONY],
+				2.6, colors[1], 1.3)
+	_flash(at, GOLD, GOLD.lerp(colors[0], 0.3), 2.4, 1.9, 1.7)
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.7, Color(1.0, 0.95, 0.85), 130.0)
+	minute_struck.emit()
+
+
 # --- Launching -----------------------------------------------------------------
 
 func _pick_target() -> Vector3:
@@ -180,6 +239,13 @@ func _pick_target() -> Vector3:
 	# The first shell opens behind the middle of the text and reveals it.
 	if _launch_count == 1:
 		return Vector3(0.0, -40.0, -300.0)
+	if randf() < 0.3:
+		# Far away: picked in screen space, because the view is wider out there.
+		var z := randf_range(-3200.0, -1400.0)
+		return Vector3(
+				randf_range(-half.x, half.x) * 0.92 / _perspective(z),
+				randf_range(-half.y * 0.7, half.y * 0.35) / _perspective(z),
+				z)
 	if _launch_count % 2 == 0:
 		return Vector3(
 				randf_range(-text_half.x, text_half.x) * 0.9,
@@ -227,7 +293,7 @@ func _drop_dust(at: Vector2, flight_velocity: Vector2) -> void:
 	var world := (at - _view * 0.5) / zoom
 	var drift := flight_velocity / zoom * 0.25 + Vector2(randf_range(-12.0, 12.0), randf_range(-14.0, 8.0))
 	_spawn(Kind.DUST, Vector3(world.x, world.y, z), Vector3(drift.x, drift.y, 0.0), now,
-			randf_range(0.8, 2.4), GOLD.lerp(Color.WHITE, randf_range(0.0, 0.7)) * 0.9, randf_range(0.6, 1.2))
+			randf_range(0.8, 2.4), GOLD.lerp(Color.WHITE, randf_range(0.0, 0.7)) * 0.9, randf_range(0.5, 1.0))
 
 
 func _update_rockets() -> void:
@@ -250,6 +316,10 @@ func _burst(at: Vector3) -> void:
 	var second := color
 	if randf() < 0.45:
 		second = PALETTE.pick_random()
+	if at.z < FAR_Z:
+		# The air dims distant shells.
+		color *= 0.75
+		second *= 0.75
 	var kind: Kind = [Kind.PEONY, Kind.PEONY, Kind.CHRYSANTHEMUM, Kind.CHRYSANTHEMUM, Kind.WILLOW, Kind.CRACKLE].pick_random()
 	var count := 170
 	var radius := randf_range(320.0, 440.0)
@@ -267,6 +337,8 @@ func _burst(at: Vector3) -> void:
 	if in_front:
 		radius *= 0.85
 	var speed := radius * DRAG[kind]
+	# In some shells a part of the stars, or all of them, burn long and sink slowly.
+	var drifting: float = [0.0, 0.0, 0.0, 0.35, 0.35, 1.0].pick_random()
 
 	if kind == Kind.PEONY and randf() < 0.35:
 		# A ring with a small core.
@@ -279,8 +351,13 @@ func _burst(at: Vector3) -> void:
 	else:
 		for i in count:
 			var inner := i % 3 == 0
-			var star_speed := speed * randf_range(0.93, 1.05) * (0.6 if inner else 1.0)
-			_star(kind, at, _sphere_direction(i, count) * star_speed, life, second if inner else color)
+			var spread := randf_range(0.93, 1.05) * (0.6 if inner else 1.0)
+			var direction := _sphere_direction(i, count)
+			var star_color := second if inner else color
+			if randf() < drifting:
+				_star(Kind.DRIFT, at, direction * radius * DRAG[Kind.DRIFT] * spread, 7.0, star_color, 1.1)
+			else:
+				_star(kind, at, direction * speed * spread, life, star_color)
 
 	_flash(at, color, color.lerp(second, 0.35), life * 0.5)
 	shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
@@ -308,12 +385,15 @@ func _burst_heart(at: Vector3) -> void:
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
 
 
-func _flash(at: Vector3, color: Color, light: Color, decay: float) -> void:
+## `power` and `reach` scale the brightness and the radius of the light on the sky.
+func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0, reach := 1.0) -> void:
 	var in_front := at.z > 0.0
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, 26.0 if in_front else 46.0)
 	_lights.append({
 		time = now, position = at, color = light,
-		power = 0.55 if in_front else 1.0, decay = decay,
+		power = power * (0.55 if in_front else 1.0) * (0.6 if at.z < FAR_Z else 1.0), decay = decay,
+		# Distant light covers a smaller part of the sky.
+		reach = reach * minf(1.0, _perspective(at.z) * 1.25),
 	})
 	if _lights.size() > MAX_LIGHTS:
 		_lights.pop_front()
@@ -425,7 +505,7 @@ func _update_lights() -> void:
 		var at: Vector3 = light.position
 		var screen := _view * 0.5 + Vector2(at.x, at.y + 25.0 * age) * _scale * _perspective(at.z)
 		var color: Color = light.color
-		positions[i] = Vector4(screen.x, screen.y, (680.0 + 110.0 * age) * _scale, 0.0)
+		positions[i] = Vector4(screen.x, screen.y, (680.0 + 110.0 * age) * _scale * light.reach, 0.0)
 		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)

@@ -18,8 +18,6 @@ const SHOULDER := Vector2(498, 318)
 const TAIL := Vector2(235, 500)
 
 var flying := false
-## Jingle loudness, 0..1: loudest in the middle of the screen.
-var loudness := 0.0
 
 var _material := ShaderMaterial.new()
 var _arm := Sprite2D.new()
@@ -61,7 +59,6 @@ func reset() -> void:
 func stop() -> void:
 	flying = false
 	visible = false
-	loudness = 0.0
 	_wait = INF
 
 
@@ -93,7 +90,7 @@ func advance(delta: float) -> void:
 		return
 
 	var height := clampf(_sky_height * 0.8, _view.y * 0.13, _view.y * 0.26)
-	var size := minf(height / SIZE.y, _view.x * 0.62 / SIZE.x) / 3.0
+	var size := minf(height / SIZE.y, _view.x * 0.62 / SIZE.x) / 6.0
 	var travel := _view.x + SIZE.x * size * 1.3
 	var swing := _sky_height * 0.08
 	var phase := _time * 1.5
@@ -106,7 +103,6 @@ func advance(delta: float) -> void:
 	var speed := Vector2(_direction * travel / FLIGHT_SECONDS, cos(phase) * 1.5 * swing)
 	rotation = _direction * atan2(speed.y, absf(speed.x))
 	_arm.rotation = 0.05 + sin(_time * 7.5) * 0.3
-	loudness = sin(progress * PI)
 
 	_dust += delta * DUST_PER_SECOND
 	while _dust >= 1.0:

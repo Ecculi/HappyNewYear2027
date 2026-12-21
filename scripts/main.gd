@@ -25,6 +25,7 @@ func _ready() -> void:
 	_fireworks.shell_burst.connect(_sounds.boom)
 	_fireworks.stars_crackled.connect(_sounds.crackle)
 	_fireworks.text_hit.connect(_sounds.hit)
+	_fireworks.minute_struck.connect(_sounds.finale)
 	_edit.text_changed.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
@@ -39,7 +40,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	_sounds.set_bells(_fireworks.santa.loudness)
 	if _bar.visible:
 		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
