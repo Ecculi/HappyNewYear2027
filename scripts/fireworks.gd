@@ -51,6 +51,8 @@ const EMOJI: Font = preload("res://fonts/noto_emoji_bold.woff2")
 # The stars of a drawn rocket keep a part of its speed. It grows more slowly towards
 # this limit, so that the burst of the fastest rocket still stays on the screen.
 const MAX_CARRY := 1100.0
+# How many of the rockets leave a trail of smoke, and how many puffs it has.
+const SMOKE_SHARE := 0.4
 const SMOKE_PER_SECOND := 48.0
 const GOLD := Color(1.0, 0.62, 0.22)
 # How many of the ordinary rockets carry a special shell.
@@ -410,11 +412,12 @@ func _launch_comet(duration: float, side := 0.0) -> void:
 	_write_motion(index)
 
 	var steps := int(duration * 75.0)
+	var smoking := randf() < SMOKE_SHARE
 	for i in steps:
 		var t := duration * i / steps
 		var at := Ballistics.position(from, v, k, g, t)
 		var drag_along := Ballistics.velocity(v, k, g, t) * 0.08
-		if i % 3 == 1:
+		if smoking and i % 3 == 1:
 			_smoke(at, Ballistics.velocity(v, k, g, t), now + t, 1.6)
 		for strand in 2:
 			var angle := t * 9.0 + PI * strand
@@ -575,7 +578,7 @@ func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: flo
 	_end[index] = duration
 	_write_motion(index)
 
-	var puffs := int(duration * SMOKE_PER_SECOND)
+	var puffs := int(duration * SMOKE_PER_SECOND) if randf() < SMOKE_SHARE else 0
 	for i in puffs:
 		# Closer together at first, when the rocket is at its fastest.
 		var t := duration * pow((i + randf()) / puffs, 1.4)

@@ -84,7 +84,7 @@ func _fly(side: float, height: float, z: float, pair: PackedColorArray, turn: fl
 		drift.z = 0.0
 		_show._spawn(Fireworks.Kind.DRIP, _head(from, v, t, turn), drift, now + t, randf_range(1.2, 2.8),
 				pair[0].lerp(pair[1], randf()), randf_range(3.0, 6.0))
-	var puffs := int(duration * Fireworks.SMOKE_PER_SECOND)
+	var puffs := int(duration * Fireworks.SMOKE_PER_SECOND) if randf() < Fireworks.SMOKE_SHARE else 0
 	for i in puffs:
 		var t := duration * (i + randf()) / puffs
 		_show._smoke(_head(from, v, t, turn), Ballistics.velocity(v, k, g, t), now + t, 0.9)
