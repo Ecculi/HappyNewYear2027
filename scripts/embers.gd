@@ -42,13 +42,11 @@ func _init() -> void:
 	_end.resize(COUNT)
 	_material.shader = preload("res://shaders/embers.gdshader")
 	material = _material
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.0, 2.0)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_2D
 	multimesh.use_colors = true
 	multimesh.use_custom_data = true
-	multimesh.mesh = quad
+	multimesh.mesh = Quad.build()
 	multimesh.instance_count = COUNT
 	clear()
 
