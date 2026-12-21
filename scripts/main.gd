@@ -3,9 +3,13 @@ extends Node2D
 
 const MAX_LENGTH := 200
 const BAR_VISIBLE_SECONDS := 3.5
+# A press that moves less than this part of the shorter screen side is a click.
+const MIN_DRAG := 0.06
 
 var _message := ""
 var _bar_timer := 0.0
+var _pressing := false
+var _press_position := Vector2.ZERO
 
 @onready var _fireworks: Fireworks = $Fireworks
 @onready var _sounds: Sounds = $Sounds
@@ -69,13 +73,27 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not _fireworks.running:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_fireworks.launch_at(event.position)
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressing = true
+			_press_position = event.position
+		elif _pressing:
+			_pressing = false
+			_launch_drawn(_press_position, event.position)
 	elif event.is_action_pressed("ui_cancel"):
 		_show_prompt()
 
 
+func _launch_drawn(from: Vector2, to: Vector2) -> void:
+	var view := get_viewport_rect().size
+	if from.distance_to(to) < minf(view.x, view.y) * MIN_DRAG:
+		_fireworks.launch_at(to)
+	else:
+		_fireworks.launch_along(from, to)
+
+
 func _show_prompt() -> void:
+	_pressing = false
 	_fireworks.stop()
 	ShareLink.clear_page()
 	_bar.hide()

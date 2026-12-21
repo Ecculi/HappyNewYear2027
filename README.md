@@ -5,6 +5,8 @@ ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pa
 osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
+- **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
+  ja räjähtää siellä.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
   risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus ja monipommi.

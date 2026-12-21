@@ -188,14 +188,37 @@ func supports(character: String) -> bool:
 
 
 func launch_at(screen_position: Vector2) -> void:
-	if _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+	if _accepts_click():
+		_launch(_under_pointer(screen_position, _pick_click_depth()))
+
+
+## A rocket that flies along the line drawn on the screen and bursts at its end.
+func launch_along(screen_from: Vector2, screen_to: Vector2) -> void:
+	if not _accepts_click():
 		return
+	var z := _pick_click_depth()
+	var from := _under_pointer(screen_from, z)
+	var target := _under_pointer(screen_to, z)
+	# Fast and heavy like a comet, so gravity hardly bends the line.
+	var duration := clampf(from.distance_to(target) / 600.0, 0.45, 1.6)
+	_fly(Kind.COMET, from, target, duration, 3.4, Shape.NORMAL)
+
+
+func _accepts_click() -> bool:
+	if _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+		return false
 	_last_click = now
-	var in_front := randf() < 0.5
-	var z := randf_range(70.0, 130.0) if in_front else randf_range(-420.0, -200.0)
-	# Undo the perspective so the shell opens exactly under the pointer.
+	return true
+
+
+func _pick_click_depth() -> float:
+	return randf_range(70.0, 130.0) if randf() < 0.5 else randf_range(-420.0, -200.0)
+
+
+## Undoes the perspective, so that things appear exactly under the pointer.
+func _under_pointer(screen_position: Vector2, z: float) -> Vector3:
 	var world := (screen_position - _view * 0.5) / (_scale * _perspective(z))
-	_launch(Vector3(world.x, world.y, z))
+	return Vector3(world.x, world.y, z)
 
 
 func _process(delta: float) -> void:
@@ -464,10 +487,19 @@ func _launch(target: Vector3, shape := Shape.NORMAL, burst := Callable()) -> voi
 	var duration := randf_range(1.7, 2.3)
 	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
 	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
-	var k := DRAG[Kind.ROCKET]
-	var g := GRAVITY[Kind.ROCKET]
+	_fly(Kind.ROCKET, from, target, duration, 2.6, shape, burst)
+
+
+func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: float, shape: Shape,
+		burst := Callable()) -> void:
+	var k := DRAG[kind]
+	var g := GRAVITY[kind]
 	var v := Ballistics.velocity_to_reach(from, target, k, g, duration)
-	_spawn(Kind.ROCKET, from, v, now, duration, Color(1.0, 0.75, 0.45) * 0.8, 2.6)
+	# A comet has a longer lifetime than its flight, which keeps it bright to the end.
+	var life := duration * 3.0 if kind == Kind.COMET else duration
+	var index := _spawn(kind, from, v, now, life, Color(1.0, 0.75, 0.45) * 0.8, size)
+	_end[index] = duration
+	_write_motion(index)
 
 	# The exhaust is known in advance, so its sparks get birth times in the future.
 	var sparks := int(duration * 32.0)
