@@ -16,6 +16,9 @@ const HIDE_SECONDS := 2.0
 var back := MultiMeshInstance2D.new()
 var front := MultiMeshInstance2D.new()
 
+## Strength of the snowfall right now, 0 to 1.
+var strength := 0.0
+
 var _material := ShaderMaterial.new()
 var _display := -1
 var _duration := 0.0
@@ -67,6 +70,7 @@ func begin(clock: float) -> void:
 
 
 func stop() -> void:
+	strength = 0.0
 	back.visible = false
 	front.visible = false
 
@@ -88,10 +92,11 @@ func toggle(clock: float) -> void:
 
 func advance(clock: float) -> void:
 	var level := _level(clock)
+	strength = level * _amount
 	back.visible = level > 0.0
 	front.visible = back.visible
 	if back.visible:
-		_material.set_shader_parameter("amount", level * _amount)
+		_material.set_shader_parameter("amount", strength)
 		_material.set_shader_parameter("time", _phase + clock - (_manual_start if _manual else _display * Aurora.PERIOD))
 
 

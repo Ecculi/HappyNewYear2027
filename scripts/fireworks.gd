@@ -73,6 +73,7 @@ var _sky_material := ShaderMaterial.new()
 var _sky := ColorRect.new()
 var _aurora := Aurora.new()
 var _snow := Snow.new()
+var _snow_cover := SnowCover.new()
 var _embers := Embers.new()
 var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
@@ -174,6 +175,7 @@ func _ready() -> void:
 	add_child(_snow.back)
 	santa.dust_dropped.connect(_drop_dust)
 	add_child(_text)
+	add_child(_snow_cover)
 	add_child(_embers)
 	_add_star_layer(_front_material, 1.0)
 	add_child(_snow.front)
@@ -188,6 +190,7 @@ func start(message: String) -> void:
 	_aurora.begin(clock.call())
 	_snow.begin(clock.call())
 	_embers.clear()
+	_snow_cover.clear()
 	_clear_stars()
 	_rockets.clear()
 	_volleys.clear()
@@ -213,6 +216,7 @@ func stop() -> void:
 	_aurora.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_snow.stop()
 	_embers.clear()
+	_snow_cover.clear()
 	santa.stop()
 
 
@@ -302,6 +306,7 @@ func _process(delta: float) -> void:
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	if running:
 		_snow.advance(clock.call())
+		_snow_cover.advance(minf(delta, 0.05), _snow.strength)
 		_embers.advance(minf(delta, 0.05), now)
 	_update_lights()
 	santa.advance(minf(delta, 0.05))
@@ -918,6 +923,7 @@ func _update_lights() -> void:
 		star_material.set_shader_parameter("light_count", _lights.size())
 	santa.set_lights(positions, colors, _lights.size())
 	_snow.set_lights(positions, colors, _lights.size())
+	_snow_cover.set_lights(positions, colors, _lights.size())
 	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
 
 
@@ -1046,6 +1052,7 @@ func _layout() -> void:
 	_sky.size = _view
 	_aurora.layout(_view)
 	_snow.layout(_view, _scale)
+	_snow_cover.layout(_view)
 	_sky_material.set_shader_parameter("size", _view)
 	_sky_material.set_shader_parameter("view_scale", _scale)
 	for star_material: ShaderMaterial in [_back_material, _front_material]:
@@ -1079,6 +1086,7 @@ func _update_mask() -> void:
 	_mask = image.get_data()
 	_mask_size = image.get_size()
 	_embers.set_mask(_mask, _mask_size, _scale * MASK_SCALE, 1.0 / MASK_SCALE)
+	_snow_cover.set_mask(_mask, _mask_size, _scale * MASK_SCALE)
 	# The picture is not needed any more; free its memory.
 	_mask_viewport.size = Vector2i(2, 2)
 

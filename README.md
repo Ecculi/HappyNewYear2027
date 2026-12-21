@@ -28,6 +28,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Joka viides minuutti taivaalla tapahtuu jotain: vuorotellen syttyvät hitaasti
   revontulet (0, 10, 20, …) ja alkaa hiljainen lumisade (5, 15, 25, …). Kumpikin
   kestää 1–2 minuuttia.
+- Lumisateessa lunta kertyy kirjainten päälle ja reikiin, ja se sulaa sateen jälkeen.
 - Osa kipinöistä kimpoilee kirjaimista ja jää hehkumaan niiden päälle ja koloihin.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
 - Ilotulituksen aikana sivun osoite on linkki, joka avaa saman tervehdyksen suoraan;
