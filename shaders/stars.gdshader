@@ -11,7 +11,8 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 21;
+const int KINDS = 22;
+const int LIGHTS = 12;
 const int CRACKLE = 3;
 const int FLASH = 7;
 const int DUST = 9;
@@ -21,6 +22,7 @@ const int SWIRL_DUST = 13;
 const int STROBE = 17;
 const int CORKSCREW = 19;
 const int DRIP = 20;
+const int SMOKE = 21;
 
 uniform float now;
 uniform vec2 center;
@@ -31,6 +33,10 @@ uniform float side = 1.0;
 uniform float kind_drag[KINDS];
 uniform float kind_gravity[KINDS];
 uniform float kind_trail[KINDS];
+// The lights of the bursts, as in sky.gdshader. They show the smoke of the rockets.
+uniform vec4 light_pos[LIGHTS];
+uniform vec4 light_color[LIGHTS];
+uniform int light_count = 0;
 
 varying vec2 v_uv;
 varying float v_z;
@@ -38,11 +44,25 @@ varying flat float v_ball;
 varying flat vec3 v_color;
 varying flat float v_heat;
 varying flat float v_soft;
+varying flat float v_smoke;
 
 // Turning offset of the corkscrew rockets. Must match scripts/corkscrew.gd.
 vec3 helix(float turn, float t) {
 	float angle = 14.0 * t;
 	return vec3(0.8 * cos(angle), sin(angle), 0.6 * cos(angle)) * turn * 44.0 * (1.0 - exp(-3.0 * t));
+}
+
+// Light that a puff of smoke scatters towards the viewer.
+vec3 lit_smoke(vec2 at, float age) {
+	// Fresh smoke glows in the flame of its own rocket.
+	vec3 light = vec3(1.0, 0.55, 0.25) * 0.35 * exp(-age * 4.0);
+	for (int i = 0; i < light_count; i++) {
+		vec2 d = (at - light_pos[i].xy) / max(light_pos[i].z, 1.0);
+		float a = 1.0 / (1.0 + dot(d, d) * 3.0);
+		// Denser than the haze of the sky, so it catches the light from farther away.
+		light += light_color[i].rgb * mix(a * a, a, 0.6);
+	}
+	return light;
 }
 
 vec3 path(vec3 p0, vec3 v0, float k, float g, float turn, float t) {
@@ -83,9 +103,11 @@ void vertex() {
 	v_color = vec3(0.0);
 	v_heat = 0.0;
 	v_soft = kind == FLASH ? 1.0 : 0.0;
+	v_smoke = kind == SMOKE ? 1.0 : 0.0;
 	v_z = 0.0;
 
-	bool dead = life <= 0.0 || age < 0.0 || age > end_age + trail || (v_ball > 0.5 && age > end_age);
+	bool dead = life <= 0.0 || age < 0.0 || age > end_age + trail || (v_ball > 0.5 && age > end_age)
+			|| (kind == SMOKE && v_ball < 0.5);
 	// Neither does the layer need what is wholly on the other side of the text. Depth
 	// changes in one direction only, so checking both ends of the trail is enough.
 	float head_z = 0.0;
@@ -119,7 +141,20 @@ void vertex() {
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
 		v_color = COLOR.rgb * glow;
 
-		if (v_ball > 0.5) {
+		if (kind == SMOKE) {
+			vec3 p = path(p0, v0, k, g, 0.0, head);
+			// The wind blows the same way as in the sky; every puff eddies in its own way.
+			p.x += -9.0 * age + 5.0 * age * sin(seed * 90.0 + age * 0.7);
+			p.y += 4.0 * age * cos(seed * 50.0 + age * 0.6);
+			vec2 s = to_screen(p, center, view_scale);
+			float spread = 1.0 + 0.45 * age;
+			float density = 0.6 * smoothstep(0.0, 0.15, age) * (1.0 - f) * (1.0 - f) / sqrt(spread);
+			v_color = COLOR.rgb * density * lit_smoke(s, age);
+			v_z = p.z;
+			// Smoke in the dark cannot be seen and need not be drawn.
+			VERTEX = max(v_color.r, max(v_color.g, v_color.b)) < 0.003 ? vec2(-1.0e5)
+					: s + UV * size * 5.0 * spread * perspective(p.z);
+		} else if (v_ball > 0.5) {
 			vec3 p = path(p0, v0, k, g, turn, head);
 			VERTEX = to_screen(p, center, view_scale) + UV * size * 5.0 * perspective(p.z);
 			v_z = p.z;
@@ -144,7 +179,10 @@ void fragment() {
 	if (v_z * side < 0.0) {
 		discard;
 	}
-	if (v_ball > 0.5) {
+	if (v_smoke > 0.5) {
+		float puff = max(1.0 - dot(v_uv, v_uv), 0.0);
+		COLOR = vec4(v_color * puff * puff, 1.0);
+	} else if (v_ball > 0.5) {
 		float r = length(v_uv);
 		// Flashes are pure glow; stars have a solid ball in the middle.
 		float core = 1.0 - smoothstep(mix(0.12, 0.0, v_soft), mix(0.24, 0.6, v_soft), r);

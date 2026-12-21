@@ -17,6 +17,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
   risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus ja monipommi.
+- Raketeista jää savuvana, joka erottuu räjähdysten valossa ja hajoaa tuuleen.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
   suuri kultavanainen raketti räjähtää.

@@ -12,12 +12,12 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE }
 enum Shape { NORMAL, HEART, SWIRL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -47,6 +47,7 @@ const EMOJI: Font = preload("res://fonts/noto_emoji_bold.woff2")
 # The stars of a drawn rocket keep a part of its speed. It grows more slowly towards
 # this limit, so that the burst of the fastest rocket still stays on the screen.
 const MAX_CARRY := 1100.0
+const SMOKE_PER_SECOND := 48.0
 const GOLD := Color(1.0, 0.62, 0.22)
 # How many of the ordinary rockets carry a special shell.
 const SPECIAL_SHARE := 0.55
@@ -383,6 +384,8 @@ func _launch_comet(duration: float, side := 0.0) -> void:
 		var t := duration * i / steps
 		var at := Ballistics.position(from, v, k, g, t)
 		var drag_along := Ballistics.velocity(v, k, g, t) * 0.08
+		if i % 3 == 1:
+			_smoke(at, Ballistics.velocity(v, k, g, t), now + t, 1.6)
 		for strand in 2:
 			var angle := t * 9.0 + PI * strand
 			var out := Vector3(cos(angle), 0.0, sin(angle))
@@ -542,6 +545,12 @@ func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: flo
 	_end[index] = duration
 	_write_motion(index)
 
+	var puffs := int(duration * SMOKE_PER_SECOND)
+	for i in puffs:
+		# Closer together at first, when the rocket is at its fastest.
+		var t := duration * pow((i + randf()) / puffs, 1.4)
+		_smoke(Ballistics.position(from, v, k, g, t), Ballistics.velocity(v, k, g, t), now + t)
+
 	# The exhaust is known in advance, so its sparks get birth times in the future.
 	var sparks := int(duration * 32.0)
 	for i in sparks:
@@ -556,6 +565,14 @@ func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: flo
 		carry = speed.normalized() * MAX_CARRY * (1.0 - exp(-speed.length() / 1800.0))
 	_rockets.append({time = now + duration, position = target, shape = shape, burst = burst, carry = carry})
 	rocket_launched.emit()
+
+
+## One puff of the smoke trail. It shows only in the light of the bursts and of the
+## rocket itself, and spreads and drifts away with the wind.
+func _smoke(at: Vector3, rocket_velocity: Vector3, birth: float, size := 1.0) -> void:
+	var v := rocket_velocity * 0.05 + _random_direction() * randf_range(4.0, 16.0)
+	v.z = 0.0
+	_spawn(Kind.SMOKE, at, v, birth, randf_range(4.5, 8.0), Color.WHITE * randf_range(0.7, 1.0), randf_range(2.6, 3.8) * size)
 
 
 ## Stardust left behind by the sleigh, just behind the text plane.
@@ -845,6 +862,10 @@ func _update_lights() -> void:
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)
 	_sky_material.set_shader_parameter("light_count", _lights.size())
+	for star_material: ShaderMaterial in [_back_material, _front_material]:
+		star_material.set_shader_parameter("light_pos", positions)
+		star_material.set_shader_parameter("light_color", colors)
+		star_material.set_shader_parameter("light_count", _lights.size())
 	santa.set_lights(positions, colors, _lights.size())
 	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
 
