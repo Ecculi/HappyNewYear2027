@@ -34,6 +34,7 @@ var _press_time := 0
 @onready var _hour: Button = %Hour
 @onready var _salvo: Button = %Salvo
 @onready var _corkscrew: Button = %Corkscrew
+@onready var _smile: Button = %Smile
 @onready var _santa: Button = %Santa
 @onready var _snow: Button = %Snow
 
@@ -67,6 +68,8 @@ func _ready() -> void:
 	_salvo.pressed.connect(_fireworks.preview_salvo)
 	_corkscrew.visible = _debug
 	_corkscrew.pressed.connect(_fireworks.preview_corkscrew)
+	_smile.visible = _debug
+	_smile.pressed.connect(_fireworks.preview_smile)
 	_santa.visible = _debug
 	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)

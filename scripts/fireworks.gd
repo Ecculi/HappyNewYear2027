@@ -13,7 +13,7 @@ signal comet_launched
 signal minute_struck
 
 enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE }
-enum Shape { NORMAL, HEART, SWIRL }
+enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
@@ -110,6 +110,7 @@ var _launch_count := 0
 var _next_heart := 0
 var _next_swirl := 0
 var _next_corkscrew := 0
+var _next_smile := 0
 var _last_click := -1.0
 var _minute := 0
 var _comet_minute := 0
@@ -203,6 +204,7 @@ func start(message: String) -> void:
 	_next_heart = randi_range(4, 6)
 	_next_swirl = randi_range(8, 10)
 	_next_corkscrew = randi_range(3, 5)
+	_next_smile = randi_range(12, 16)
 	_opening = now + OPENING_PAUSE
 	_next_launch = _opening
 	_minute = _current_minute()
@@ -294,6 +296,10 @@ func _process(delta: float) -> void:
 			_next_swirl = _launch_count + randi_range(10, 15)
 			_launch(_pick_heart_target(), Shape.SWIRL)
 			_next_launch = now + 3.8
+		elif _launch_count >= _next_smile:
+			_next_smile = _launch_count + randi_range(14, 20)
+			_launch(_pick_heart_target(), Shape.SMILE)
+			_next_launch = now + 2.8
 		elif _launch_count >= _next_corkscrew:
 			_next_corkscrew = _launch_count + randi_range(6, 9)
 			_corkscrew.launch_next()
@@ -382,6 +388,12 @@ func preview_salvo() -> void:
 func preview_corkscrew() -> void:
 	if running and _rockets.size() < MAX_ROCKETS:
 		_corkscrew.launch_next()
+
+
+## For testing: a smiling face, right now.
+func preview_smile() -> void:
+	if running and _rockets.size() < MAX_ROCKETS:
+		_launch(_pick_heart_target(), Shape.SMILE)
 
 
 ## For testing: Santa takes off right now.
@@ -642,6 +654,8 @@ func _update_rockets() -> void:
 					_burst_heart(target)
 				Shape.SWIRL:
 					_burst_swirl(target)
+				Shape.SMILE:
+					_burst_smile(target)
 				_:
 					_burst(target)
 			_carry = Vector3.ZERO
@@ -729,6 +743,43 @@ func _burst_heart(at: Vector3) -> void:
 			var v := pose * Vector3(point.x, point.y, 0.0) * speed * ring.x * randf_range(0.985, 1.015)
 			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, color, color, 1.2)
+	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+
+
+## A smiling face: a round outline, two eyes and a smile. Like the heart, all stars
+## share one drag, so the face keeps its shape as it grows and sinks.
+func _burst_smile(at: Vector3) -> void:
+	var face: Color = [Color(1.0, 0.85, 0.2), Color(1.0, 0.7, 0.15), Color(0.4, 0.9, 1.0)].pick_random()
+	var features := face.lerp(Color.WHITE, 0.45)
+	var size := randf_range(0.6, 1.2)
+	var speed := 330.0 * size * DRAG[Kind.PEONY]
+	var fill := lerpf(0.55, 1.0, minf(size, 1.0))
+	# Upright, at most a little tilted or turned: a face on its side is hard to read.
+	var pose := Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf_range(-0.25, 0.25))
+	var points: Array[Vector2] = []
+	var colors: Array[Color] = []
+	var outline := int(90 * fill)
+	for i in outline:
+		var a := TAU * i / outline
+		points.append(Vector2(cos(a), sin(a)))
+		colors.append(face)
+	# Screen y points down, so the smile is the lower part of a circle.
+	var smile := int(34 * fill)
+	for i in smile:
+		var a := lerpf(0.18, 0.82, float(i) / (smile - 1)) * PI
+		points.append(Vector2(cos(a), sin(a)) * 0.6 + Vector2(0.0, 0.02))
+		colors.append(features)
+	for eye: float in [-0.33, 0.33]:
+		points.append(Vector2(eye, -0.3))
+		colors.append(features)
+		for i in 6:
+			var a := TAU * i / 6.0
+			points.append(Vector2(eye, -0.3) + Vector2(cos(a), sin(a) * 1.4) * 0.07)
+			colors.append(features)
+	for i in points.size():
+		var v := pose * Vector3(points[i].x, points[i].y, 0.0) * speed * randf_range(0.985, 1.015)
+		_star(Kind.PEONY, at, v, 2.8, colors[i], lerpf(1.0, 1.5, minf(size, 1.0)))
+	_flash(at, face, face, 1.2)
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
 
 
