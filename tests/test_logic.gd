@@ -50,6 +50,15 @@ func _init() -> void:
 	aurora.free()
 
 	var show := Fireworks.new()
+	# Without a text the shells must not line up in the middle.
+	show._view = Vector2(1280, 720)
+	show._scale = 0.72
+	var widest := 0.0
+	for i in 200:
+		var shell := show._pick_target()
+		if shell.z > 0.0:
+			widest = maxf(widest, absf(shell.x))
+	_check("spread without a text", widest > 400.0)
 	show.time_zone = 5.5 * 3600.0
 	_check("full hour in local time", show._is_full_hour(1800.0) and not show._is_full_hour(3600.0))
 	show.time_zone = 7200.0

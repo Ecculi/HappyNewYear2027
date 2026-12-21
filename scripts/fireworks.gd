@@ -147,6 +147,7 @@ func _ready() -> void:
 	_layout()
 
 
+## An empty message gives a show without text.
 func start(message: String) -> void:
 	_message = message
 	_aurora.begin(clock.call())
@@ -456,7 +457,8 @@ func _burst_clock() -> void:
 
 func _pick_target() -> Vector3:
 	var half := _view / _scale * 0.5
-	var text_half := _text.bounds.size / _scale * 0.5
+	# Without a text the shells spread over the area it could have filled.
+	var text_half := half * Vector2(0.86, 0.56) if _message.is_empty() else _text.bounds.size / _scale * 0.5
 	_launch_count += 1
 	# The first shell opens behind the middle of the text and reveals it.
 	if _launch_count == 1:
@@ -934,7 +936,7 @@ func _layout() -> void:
 	for star_material: ShaderMaterial in [_back_material, _front_material]:
 		star_material.set_shader_parameter("center", _view * 0.5)
 		star_material.set_shader_parameter("view_scale", _scale)
-	if not _message.is_empty():
+	if running:
 		# Otherwise the letters of every size the window has had stay in memory.
 		for rid in _text.font.get_rids():
 			TextServerManager.get_primary_interface().font_clear_size_cache(rid)
