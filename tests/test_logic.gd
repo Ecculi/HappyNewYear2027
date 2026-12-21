@@ -75,6 +75,55 @@ func _init() -> void:
 			_check("%s in %s" % [character, language.name], character == " " or drawer.supports(character))
 	drawer.free()
 
+	# Snow and northern lights take turns, and neither opens a show.
+	var snow := Snow.new()
+	aurora = Aurora.new()
+	root.add_child(aurora)
+	var turns := ""
+	for second: int in range(300000, 303000, 50):
+		if second == 300000:
+			snow.begin(second)
+			aurora.begin(second)
+		snow.advance(second)
+		var lights := aurora.advance(second)
+		if snow.is_showing() and lights:
+			turns += "!"
+		elif (snow.is_showing() or lights) and not turns.ends_with("s" if snow.is_showing() else "a"):
+			turns += "s" if snow.is_showing() else "a"
+	_check("snow and lights take turns: " + turns, turns == "sasasasas")
+	snow.back.free()
+	snow.front.free()
+	snow.free()
+	aurora.free()
+
+	# A cup: sparks dropped into it stay on its floor until they have burned out.
+	var cup := PackedByteArray()
+	cup.resize(100 * 100)
+	for y in range(40, 90):
+		for x in range(20, 80):
+			if x < 26 or x >= 74 or y >= 84:
+				cup[y * 100 + x] = 255
+	var embers := Embers.new()
+	embers.set_mask(cup, Vector2i(100, 100), 0.5, 2.0)
+	for i in 500:
+		embers.add(Vector2(randf_range(-30.0, 30.0), -90.0), Vector2(randf_range(-150.0, 150.0), 0.0), Color.WHITE, 2.0, 0.0)
+	var time := 0.0
+	var lost := 0
+	while time < 4.0:
+		time += 1.0 / 60.0
+		embers.advance(1.0 / 60.0, time)
+	for i in Embers.COUNT:
+		if embers._state[i] == Embers.RESTING:
+			var at := embers._position[i]
+			if embers._is_letter(at.x, at.y) or not embers._is_letter(at.x, at.y + 3.0):
+				lost += 1
+	_check("sparks rest on the letters: %d, wrong: %d" % [embers.resting, lost], embers.resting > 250 and lost < 10)
+	while time < 25.0:
+		time += 1.0 / 60.0
+		embers.advance(1.0 / 60.0, time)
+	_check("sparks burn out", embers.resting == 0 and embers._free.size() == Embers.COUNT)
+	embers.free()
+
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
 

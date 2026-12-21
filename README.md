@@ -19,17 +19,20 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   kellotauluun.
 - Joka 12. minuutti (0, 12, 24, …) taivaalle nousee puna-vihreiden ja pinkki-oranssien
   rakettien sarja syvänsinistä taustaa vasten.
-- Joka viides minuutti (0, 5, 10, …) syttyvät hitaasti revontulet, jotka kestävät
-  1–2 minuuttia ja ovat joka kerta erilaiset.
+- Joka viides minuutti taivaalla tapahtuu jotain: vuorotellen syttyvät hitaasti
+  revontulet (0, 10, 20, …) ja alkaa hiljainen lumisade (5, 15, 25, …). Kumpikin
+  kestää 1–2 minuuttia.
+- Osa kipinöistä kimpoilee kirjaimista ja jää hehkumaan niiden päälle ja koloihin.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
-- **Kopioi linkki** antaa osoitteen, joka avaa saman tervehdyksen suoraan.
+- Ilotulituksen aikana sivun osoite on linkki, joka avaa saman tervehdyksen suoraan;
+  **Kopioi linkki** kopioi sen. Sivun päivittäminen palaa tekstin syöttöön.
   Teksti on vain koodattu linkkiin, ei salattu.
 - **Ctrl+Enter** aloittaa, **Esc** palaa tekstin syöttöön.
 
 ## Testaus
 
 Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista yksi laukaisee ja
-piilottaa revontulet ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin raketit ja joulupukin.
+piilottaa revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin raketit ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu

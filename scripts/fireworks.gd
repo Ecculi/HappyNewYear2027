@@ -36,6 +36,10 @@ const PAUSE_AFTER_FINALE := 6.0
 const PAUSE_AFTER_HOUR := 12.0
 # The big rocket takes off this many seconds before the minute strikes.
 const COMET_SECONDS := 3.5
+# The dark and silent moment before the first rocket of a show.
+const OPENING_PAUSE := 3.0
+# How many of the stars that fly between the letters start to fall there.
+const CATCH_SHARE := 0.5
 const FINALE_POSITION := Vector3(0.0, -60.0, -150.0)
 
 const PALETTE: Array[Color] = [
@@ -61,6 +65,8 @@ var _front_material := ShaderMaterial.new()
 var _sky_material := ShaderMaterial.new()
 var _sky := ColorRect.new()
 var _aurora := Aurora.new()
+var _snow := Snow.new()
+var _embers := Embers.new()
 var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
 var _mask_text := TextLayer.new()
@@ -89,6 +95,7 @@ var _impacts: Array[Dictionary] = []
 var _crackles: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
 var _next_launch := 0.0
+var _opening := 0.0
 var _launch_count := 0
 var _next_heart := 0
 var _next_swirl := 0
@@ -139,9 +146,13 @@ func _ready() -> void:
 	add_child(_sky)
 	_add_star_layer(_back_material, -1.0)
 	add_child(santa)
+	add_child(_snow)
+	add_child(_snow.back)
 	santa.dust_dropped.connect(_drop_dust)
 	add_child(_text)
+	add_child(_embers)
 	_add_star_layer(_front_material, 1.0)
+	add_child(_snow.front)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -151,6 +162,8 @@ func _ready() -> void:
 func start(message: String) -> void:
 	_message = message
 	_aurora.begin(clock.call())
+	_snow.begin(clock.call())
+	_embers.clear()
 	_clear_stars()
 	_rockets.clear()
 	_volleys.clear()
@@ -160,7 +173,8 @@ func start(message: String) -> void:
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
 	_next_swirl = randi_range(8, 10)
-	_next_launch = now + 0.6
+	_opening = now + OPENING_PAUSE
+	_next_launch = _opening
 	_minute = _current_minute()
 	running = true
 	_text.visible = true
@@ -172,11 +186,21 @@ func stop() -> void:
 	running = false
 	_text.visible = false
 	_aurora.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_snow.stop()
+	_embers.clear()
 	santa.stop()
 
 
 func toggle_aurora() -> void:
 	_aurora.toggle(clock.call())
+
+
+func toggle_snow() -> void:
+	_snow.toggle(clock.call())
+
+
+func is_snowing() -> bool:
+	return _snow.is_showing()
 
 
 func is_aurora_showing() -> bool:
@@ -206,7 +230,7 @@ func launch_along(screen_from: Vector2, screen_to: Vector2) -> void:
 
 
 func _accepts_click() -> bool:
-	if _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+	if now < _opening or _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
 		return false
 	_last_click = now
 	return true
@@ -246,6 +270,9 @@ func _process(delta: float) -> void:
 	_update_crackles()
 	_trim_pool()
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
+	if running:
+		_snow.advance(clock.call())
+		_embers.advance(minf(delta, 0.05), now)
 	_update_lights()
 	santa.advance(minf(delta, 0.05))
 	_back_material.set_shader_parameter("now", now)
@@ -265,6 +292,9 @@ func _is_quiet() -> bool:
 
 func _check_minute() -> void:
 	var minute := _current_minute()
+	if now < _opening:
+		_minute = minute
+		return
 	var remaining := 60.0 - fposmod(clock.call(), 60.0)
 	# With less than two seconds left it would have to rush; then only the burst.
 	if remaining <= COMET_SECONDS and remaining > 2.0 and _comet_minute != minute:
@@ -722,12 +752,18 @@ func _update_impacts() -> void:
 		text_hit.emit()
 
 
-## The star reached the text plane. If there is a letter there it breaks up.
+## The star reached the text plane. If there is a letter there it breaks up; between
+## the letters it may lose its speed towards the viewer and fall among them.
 func _shatter(index: int, age: float) -> bool:
 	var k := DRAG[_kind[index]]
 	var g := GRAVITY[_kind[index]]
 	var at := Ballistics.position(_p0[index], _v0[index], k, g, age)
 	if not _is_letter(Vector2(at.x, at.y)):
+		if _is_above_text(at) and randf() < CATCH_SHARE:
+			var v := Ballistics.velocity(_v0[index], k, g, age)
+			_embers.add(Vector2(at.x, at.y), Vector2(v.x, v.y), _color[index], randf_range(1.6, 2.4), now)
+			_end[index] = age
+			_write_motion(index)
 		return false
 	_end[index] = age
 	_write_motion(index)
@@ -746,8 +782,19 @@ func _shatter(index: int, age: float) -> bool:
 		var v := rebound + spray * (70.0 + speed * randf_range(0.2, 0.65))
 		_spawn(Kind.FRAGMENT, at, v, now, randf_range(0.6, 1.5),
 				color.lerp(Color.WHITE, randf_range(0.1, 0.6)), randf_range(1.5, 2.5))
+	for i in 2:
+		var spray := _random_direction() * (60.0 + speed * randf_range(0.1, 0.4))
+		_embers.add(Vector2(at.x, at.y), Vector2(rebound.x + spray.x, rebound.y + spray.y),
+				color.lerp(Color.WHITE, randf_range(0.0, 0.3)), randf_range(1.3, 2.0), now)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.22, color.lerp(Color.WHITE, 0.5), 9.0)
 	return true
+
+
+func _is_above_text(at: Vector3) -> bool:
+	if _message.is_empty():
+		return false
+	var screen := Vector2(at.x, at.y) * _scale + _view * 0.5
+	return screen.x > _text.bounds.position.x and screen.x < _text.bounds.end.x and screen.y < _text.bounds.end.y
 
 
 func _update_crackles() -> void:
@@ -804,6 +851,7 @@ func _update_lights() -> void:
 	_sky_material.set_shader_parameter("light_color", colors)
 	_sky_material.set_shader_parameter("light_count", _lights.size())
 	santa.set_lights(positions, colors, _lights.size())
+	_snow.set_lights(positions, colors, _lights.size())
 	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
 
 
@@ -931,6 +979,7 @@ func _layout() -> void:
 	_scale = minf(_view.y / 1000.0, _view.x / 700.0)
 	_sky.size = _view
 	_aurora.layout(_view)
+	_snow.layout(_view, _scale)
 	_sky_material.set_shader_parameter("size", _view)
 	_sky_material.set_shader_parameter("view_scale", _scale)
 	for star_material: ShaderMaterial in [_back_material, _front_material]:
@@ -960,6 +1009,7 @@ func _update_mask() -> void:
 	image.convert(Image.FORMAT_L8)
 	_mask = image.get_data()
 	_mask_size = image.get_size()
+	_embers.set_mask(_mask, _mask_size, _scale * MASK_SCALE, 1.0 / MASK_SCALE)
 	# The picture is not needed any more; free its memory.
 	_mask_viewport.size = Vector2i(2, 2)
 
