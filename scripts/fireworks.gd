@@ -154,6 +154,14 @@ func stop() -> void:
 	santa.stop()
 
 
+func toggle_aurora() -> void:
+	_aurora.toggle(clock.call())
+
+
+func is_aurora_showing() -> bool:
+	return _aurora.is_showing()
+
+
 ## Characters the font cannot draw (emoji, mostly) would show up as empty boxes.
 func supports(character: String) -> bool:
 	return character == "\n" or ThemeDB.fallback_font.has_char(character.unicode_at(0))

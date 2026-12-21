@@ -16,6 +16,11 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
   Teksti on vain koodattu linkkiin, ei salattu.
 - **Ctrl+Enter** aloittaa, **Esc** palaa tekstin syöttöön.
 
+## Testaus
+
+Lisää osoitteeseen `?debug`, niin yläreunaan tulee nappi, joka laukaisee ja piilottaa
+revontulet. Editorista ajettaessa nappi näkyy aina.
+
 ## Julkaisu
 
 Jokainen push `main`-haaraan vie projektin webiin ja julkaisee sen

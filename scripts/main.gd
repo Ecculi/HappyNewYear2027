@@ -15,6 +15,7 @@ var _bar_timer := 0.0
 @onready var _bar: Control = %Bar
 @onready var _copy: Button = %Copy
 @onready var _mute: Button = %Mute
+@onready var _aurora: Button = %Aurora
 
 
 func _ready() -> void:
@@ -31,6 +32,8 @@ func _ready() -> void:
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
 	_mute.pressed.connect(_on_mute)
+	_aurora.visible = _is_debug()
+	_aurora.pressed.connect(_fireworks.toggle_aurora)
 	%New.pressed.connect(_show_prompt)
 
 	var shared := _clean(ShareLink.read_from_page())
@@ -42,6 +45,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if _bar.visible:
+		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
 		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
@@ -122,6 +126,13 @@ func _clean(raw: String) -> String:
 		if _fireworks.supports(character):
 			result += character
 	return result.strip_edges()
+
+
+## Test buttons show in the editor, and on the web with ?debug in the address.
+func _is_debug() -> bool:
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval("new URLSearchParams(location.search).has('debug')", true) == true
+	return OS.is_debug_build()
 
 
 func _apply_pixel_ratio() -> void:

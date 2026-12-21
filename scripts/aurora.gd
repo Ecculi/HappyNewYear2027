@@ -8,6 +8,9 @@ const PERIOD := 300.0
 const FADE_IN := 25.0
 const FADE_OUT := 20.0
 const MAX_WIDTH := 480.0
+# Displays started and hidden by hand appear and vanish quickly.
+const MANUAL_FADE_IN := 3.0
+const HIDE_SECONDS := 1.5
 
 ## Four independent smooth noises in one tiling texture; the sky's smoke uses it too.
 var noise_map := _build_noise()
@@ -17,7 +20,19 @@ var _canvas := ColorRect.new()
 var _display := -1
 var _duration := 0.0
 var _brightness := 1.0
+var _amount := 0.5
+# How strongly the display swells and fades while it lasts, and its rhythm.
+var _swell := 0.3
+var _phase := 0.0
 var _pace := 1.0
+
+var _manual := false
+var _manual_start := 0.0
+var _manual_display := 0
+var _hiding := false
+var _hide_gain := 1.0
+var _skipped_period := -1
+var _last_clock := 0.0
 
 
 func _ready() -> void:
@@ -38,28 +53,79 @@ func layout(view: Vector2) -> void:
 
 ## Returns whether the lights are visible at this moment of the wall clock.
 func advance(clock: float) -> bool:
-	var age := fposmod(clock, PERIOD)
-	var display := floori(clock / PERIOD)
+	var delta := clampf(clock - _last_clock, 0.0, 0.1)
+	_last_clock = clock
+	var period := floori(clock / PERIOD)
+	if _hiding:
+		_hide_gain -= delta / HIDE_SECONDS
+		if _hide_gain <= 0.0:
+			_end_manual(period)
+	if _manual and clock - _manual_start >= _duration and _display == _manual_display:
+		_end_manual(period)
+	if not _manual and period == _skipped_period:
+		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return false
+
+	var age := clock - _manual_start if _manual else fposmod(clock, PERIOD)
+	var display := _manual_display if _manual else period
+	var fade_in := MANUAL_FADE_IN if _manual else FADE_IN
 	if display != _display:
 		_display = display
 		_choose_look(display)
-	var level := smoothstep(0.0, FADE_IN, age) * (1.0 - smoothstep(_duration - FADE_OUT, _duration, age))
+	var level := _hide_gain * smoothstep(0.0, fade_in, age) * (1.0 - smoothstep(_duration - FADE_OUT, _duration, age))
 	if level <= 0.0:
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return false
-	# Slow breathing of the whole display.
-	level *= 1.0 + 0.16 * sin(age * 0.23) + 0.09 * sin(age * 0.61 + 1.0)
+	# Uneven swelling: quiet spells and sudden flare-ups, never the same twice.
+	var wave := 0.6 * sin(age * 0.17 + _phase) + 0.4 * sin(age * 0.43 + _phase * 2.7)
+	level *= exp(wave * _swell)
+	var spread := 0.22 * sin(age * 0.11 + _phase * 1.9)
+	_material.set_shader_parameter("amount", clampf(_amount + spread, 0.0, 1.0))
 	_material.set_shader_parameter("intensity", level * _brightness)
 	_material.set_shader_parameter("time", age * _pace)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	return true
 
 
+func is_showing() -> bool:
+	return render_target_update_mode == SubViewport.UPDATE_ALWAYS and not _hiding
+
+
+## For testing: hides the lights if they are showing, otherwise starts a new
+## random display at once. The clock takes over again after either.
+func toggle(clock: float) -> void:
+	if is_showing():
+		_hiding = true
+		return
+	_manual = true
+	_manual_start = clock
+	_manual_display = randi()
+	_hiding = false
+	_hide_gain = 1.0
+
+
+## Skips the rest of the running period, so that a scheduled display does not pop
+## up in the middle.
+func _end_manual(period: int) -> void:
+	_manual = false
+	_hiding = false
+	_hide_gain = 1.0
+	_skipped_period = period
+
+
 func _choose_look(display: int) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(display)
 	_duration = random.randf_range(65.0, 120.0)
-	_brightness = random.randf_range(0.8, 1.25)
+	# From a faint lone band to a storm that fills the sky. Rich displays tend to
+	# be bright too, but not always.
+	_amount = random.randf()
+	_brightness = lerpf(0.5, 1.7, clampf(lerpf(_amount, random.randf(), 0.5), 0.0, 1.0))
+	# Mostly in the upper part of the screen; one in seven comes further down.
+	var reach := random.randf_range(22.0, 30.0) if random.randf() < 0.14 else random.randf_range(11.0, 16.0)
+	_material.set_shader_parameter("reach", reach)
+	_swell = random.randf_range(0.2, 0.75)
+	_phase = random.randf() * TAU
 	_pace = random.randf_range(0.8, 1.7)
 	_material.set_shader_parameter("offset", Vector2(random.randf(), random.randf()) * 60.0)
 	_material.set_shader_parameter("heading", random.randf_range(-0.7, 0.7))

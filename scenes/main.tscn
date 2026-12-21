@@ -97,7 +97,7 @@ theme_override_styles/pressed = SubResource("start")
 theme_override_styles/disabled = SubResource("start_disabled")
 text = "Aloita ilotulitus"
 
-[node name="Bar" type="HBoxContainer" parent="UI"]
+[node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true
 visible = false
 anchors_preset = 1
@@ -107,25 +107,42 @@ offset_left = -12.0
 offset_top = 12.0
 offset_right = -12.0
 grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Row" type="HBoxContainer" parent="UI/Bar"]
+layout_mode = 2
+size_flags_horizontal = 8
+mouse_filter = 2
 theme_override_constants/separation = 4
 
-[node name="Copy" type="Button" parent="UI/Bar"]
+[node name="Copy" type="Button" parent="UI/Bar/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 focus_mode = 0
 text = "Kopioi linkki"
 flat = true
 
-[node name="Mute" type="Button" parent="UI/Bar"]
+[node name="Mute" type="Button" parent="UI/Bar/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 focus_mode = 0
 text = "Mykistä"
 flat = true
 
-[node name="New" type="Button" parent="UI/Bar"]
+[node name="New" type="Button" parent="UI/Bar/Row"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 focus_mode = 0
 text = "Uusi teksti"
+flat = true
+
+[node name="Aurora" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä revontulet"
 flat = true

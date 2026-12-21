@@ -40,7 +40,7 @@ static func copy(message: String) -> void:
 		DisplayServer.clipboard_set(PREFIX + encode(message))
 		return
 	JavaScriptBridge.eval("""(function () {
-		var url = location.href.split('#')[0] + '%s';
+		var url = location.origin + location.pathname + '%s';
 		var ask = function () { window.prompt('Kopioi linkki:', url); };
 		if (navigator.clipboard) navigator.clipboard.writeText(url).catch(ask); else ask();
 	})()""" % (PREFIX + encode(message)), true)
