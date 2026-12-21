@@ -32,6 +32,23 @@ func _init() -> void:
 		_check("share link " + code, ShareLink.decode(code) == message)
 	_check("rejects junk", ShareLink.decode("');alert(1)//") == "")
 
+	# A show must not open with the northern lights, whenever it starts.
+	var aurora := Aurora.new()
+	root.add_child(aurora)
+	for second: int in [0, 5, 40, 100, 200, 265, 275, 299]:
+		var opened := 300000.0 + second
+		aurora.begin(opened)
+		var first := -1
+		for age in 700:
+			if aurora.advance(opened + age):
+				first = age
+				break
+		_check("aurora after a start at :%d came at %d s" % [second, first], first >= 30 and (second + first) % 300 <= 2)
+	aurora.begin(300040.0)
+	aurora.toggle(300041.0)
+	_check("aurora by hand after a start", aurora.advance(300043.0))
+	aurora.free()
+
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
 

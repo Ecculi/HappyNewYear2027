@@ -1,12 +1,15 @@
 class_name Aurora
 extends SubViewport
 ## Northern lights that slowly rise at every fifth minute of the clock and last
-## one to two minutes. Everything follows from the clock, so a page opened in the
-## middle of a display joins it, and all viewers see the same one.
+## one to two minutes. Everything follows from the clock, so all viewers see the same
+## display. A show never opens with the lights: one that starts during a display, or
+## just before it, waits for the next.
 
 const PERIOD := 300.0
 const FADE_IN := 25.0
 const FADE_OUT := 20.0
+# The dark sky a show has at least before its first display.
+const DARK_START := 30.0
 const MAX_WIDTH := 480.0
 # Displays started and hidden by hand appear and vanish quickly.
 const MANUAL_FADE_IN := 3.0
@@ -32,6 +35,7 @@ var _manual_display := 0
 var _hiding := false
 var _hide_gain := 1.0
 var _skipped_period := -1
+var _first_period := 0
 var _last_clock := 0.0
 
 
@@ -51,6 +55,15 @@ func layout(view: Vector2) -> void:
 	_material.set_shader_parameter("aspect", view.x / view.y)
 
 
+## Call when a show starts.
+func begin(clock: float) -> void:
+	_manual = false
+	_hiding = false
+	_hide_gain = 1.0
+	_first_period = ceili((clock + DARK_START) / PERIOD)
+	render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
 ## Returns whether the lights are visible at this moment of the wall clock.
 func advance(clock: float) -> bool:
 	var delta := clampf(clock - _last_clock, 0.0, 0.1)
@@ -62,7 +75,7 @@ func advance(clock: float) -> bool:
 			_end_manual(period)
 	if _manual and clock - _manual_start >= _duration and _display == _manual_display:
 		_end_manual(period)
-	if not _manual and period == _skipped_period:
+	if not _manual and (period == _skipped_period or period < _first_period):
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return false
 

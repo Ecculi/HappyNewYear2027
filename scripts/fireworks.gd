@@ -132,6 +132,7 @@ func _ready() -> void:
 
 func start(message: String) -> void:
 	_message = message
+	_aurora.begin(clock.call())
 	_clear_stars()
 	_rockets.clear()
 	_impacts.clear()

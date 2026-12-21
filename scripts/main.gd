@@ -131,8 +131,16 @@ func _clean(raw: String) -> String:
 ## Test buttons show in the editor, and on the web with ?debug in the address.
 func _is_debug() -> bool:
 	if OS.has_feature("web"):
-		return JavaScriptBridge.eval("new URLSearchParams(location.search).has('debug')", true) == true
+		# Read as text: a JavaScript boolean does not arrive as a GDScript bool.
+		return _has_debug_flag(str(JavaScriptBridge.eval("window.location.search", true)))
 	return OS.is_debug_build()
+
+
+static func _has_debug_flag(query: String) -> bool:
+	for part in query.trim_prefix("?").split("&"):
+		if part.get_slice("=", 0) == "debug":
+			return true
+	return false
 
 
 func _apply_pixel_ratio() -> void:
