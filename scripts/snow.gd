@@ -138,12 +138,10 @@ func _level(clock: float) -> float:
 func _fill(layer: MultiMeshInstance2D, count: int, nearness_from: float, nearness_to: float) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = count
-	var quad := QuadMesh.new()
-	quad.size = Vector2(2.0, 2.0)
 	var flakes := MultiMesh.new()
 	flakes.transform_format = MultiMesh.TRANSFORM_2D
 	flakes.use_custom_data = true
-	flakes.mesh = quad
+	flakes.mesh = Quad.build()
 	flakes.instance_count = count
 	for i in count:
 		# Most flakes are far away.
