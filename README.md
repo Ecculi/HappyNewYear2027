@@ -8,7 +8,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
-  tulee yksi suuri räjähdys.
+  suuri kultavanainen raketti räjähtää.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
 - **Kopioi linkki** antaa osoitteen, joka avaa saman tervehdyksen suoraan.
   Teksti on vain koodattu linkkiin, ei salattu.

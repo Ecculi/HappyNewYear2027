@@ -25,6 +25,7 @@ func _ready() -> void:
 	_fireworks.shell_burst.connect(_sounds.boom)
 	_fireworks.stars_crackled.connect(_sounds.crackle)
 	_fireworks.text_hit.connect(_sounds.hit)
+	_fireworks.comet_launched.connect(_sounds.comet)
 	_fireworks.minute_struck.connect(_sounds.finale)
 	_edit.text_changed.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)

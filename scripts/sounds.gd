@@ -36,6 +36,11 @@ func launch() -> void:
 	_play(LAUNCH, -19.0, randf_range(0.85, 1.2))
 
 
+## The big rocket rises for longer and sounds heavier.
+func comet() -> void:
+	_play(LAUNCH, -11.0, 0.5)
+
+
 func boom(strength: float, distance: float) -> void:
 	await get_tree().create_timer(0.18 * distance).timeout
 	_play(BOOMS.pick_random(), -8.0 + linear_to_db(strength) - 4.0 * distance, randf_range(0.8, 1.15))

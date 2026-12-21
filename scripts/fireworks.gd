@@ -9,13 +9,14 @@ signal rocket_launched
 signal shell_burst(strength: float, distance: float)
 signal stars_crackled
 signal text_hit
+signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6000
@@ -28,6 +29,9 @@ const FAR_Z := -1000.0
 # The sky falls silent at this second of every minute, until the minute strikes.
 const QUIET_FROM_SECOND := 48.0
 const PAUSE_AFTER_FINALE := 6.0
+# The big rocket takes off this many seconds before the minute strikes.
+const COMET_SECONDS := 3.5
+const FINALE_POSITION := Vector3(0.0, -60.0, -150.0)
 
 const PALETTE: Array[Color] = [
 	Color(1.0, 0.16, 0.14), Color(1.0, 0.45, 0.08), Color(1.0, 0.78, 0.22),
@@ -76,6 +80,7 @@ var _launch_count := 0
 var _next_heart := 0
 var _last_click := -1.0
 var _minute := 0
+var _comet_minute := 0
 
 
 func _ready() -> void:
@@ -196,6 +201,11 @@ func _is_quiet() -> bool:
 
 func _check_minute() -> void:
 	var minute := _current_minute()
+	var remaining := 60.0 - fposmod(clock.call(), 60.0)
+	# With less than two seconds left it would have to rush; then only the burst.
+	if remaining <= COMET_SECONDS and remaining > 2.0 and _comet_minute != minute:
+		_comet_minute = minute
+		_launch_comet(remaining)
 	if minute == _minute:
 		return
 	_minute = minute
@@ -205,12 +215,41 @@ func _check_minute() -> void:
 		_next_launch = now + PAUSE_AFTER_FINALE
 
 
+## The rocket of the minute: larger, slower and brighter than the others, with two
+## strands of glitter winding around its path.
+func _launch_comet(duration: float) -> void:
+	var target := FINALE_POSITION
+	var from := Vector3(target.x, _view.y / _scale * 0.5 / _perspective(target.z) + 30.0, target.z)
+	var k := DRAG[Kind.COMET]
+	var g := GRAVITY[Kind.COMET]
+	var v := Ballistics.velocity_to_reach(from, target, k, g, duration)
+	# A longer lifetime than the flight keeps it bright until it bursts.
+	var index := _spawn(Kind.COMET, from, v, now, duration * 3.0, Color(1.0, 0.86, 0.6), 6.5)
+	_end[index] = duration
+	_write_motion(index)
+
+	var steps := int(duration * 75.0)
+	for i in steps:
+		var t := duration * i / steps
+		var at := Ballistics.position(from, v, k, g, t)
+		var drag_along := Ballistics.velocity(v, k, g, t) * 0.08
+		for strand in 2:
+			var angle := t * 9.0 + PI * strand
+			var out := Vector3(cos(angle), 0.0, sin(angle))
+			_spawn(Kind.DUST, at + out * 13.0, drag_along + out * 16.0, now + t, randf_range(1.3, 2.4),
+					GOLD if strand == 0 else Color(1.0, 0.95, 0.85), randf_range(1.3, 2.1))
+		if i % 3 == 0:
+			_spawn(Kind.EMBER, at, drag_along + _random_direction() * randf_range(20.0, 70.0),
+					now + t, randf_range(0.5, 1.2), GOLD, randf_range(1.2, 2.0))
+	comet_launched.emit()
+
+
 ## One enormous shell in several layers. It opens just behind the text, and its
 ## front layer breaks on the letters.
 func _burst_finale() -> void:
 	var half := _view / _scale * 0.5
 	var radius := clampf(minf(half.x, half.y) * 1.35, 480.0, 680.0)
-	var at := Vector3(0.0, -60.0, -150.0)
+	var at := FINALE_POSITION
 	var colors := PALETTE.duplicate()
 	colors.shuffle()
 	for i in 260:
@@ -373,14 +412,19 @@ func _burst_heart(at: Vector3) -> void:
 				16.0 * pow(sin(a), 3.0),
 				-(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) - 2.5) / 16.0)
 	var color: Color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
-	var speed := randf_range(300.0, 350.0) * DRAG[Kind.PEONY]
-	var tilt := randf_range(-0.2, 0.2)
+	var size := randf_range(0.5, 1.25)
+	var speed := 330.0 * size * DRAG[Kind.PEONY]
+	# Mostly upright; now and then clearly tilted and turned sideways.
+	var pose := Basis(Vector3.BACK, randf_range(-0.2, 0.2))
+	if randf() < 0.6:
+		pose = Basis(Vector3.UP, randf_range(-0.85, 0.85)) * Basis(Vector3.BACK, randf_range(-0.7, 0.7))
 	for ring: Vector2 in [Vector2(1.0, 100.0), Vector2(0.62, 60.0)]:
-		for i in int(ring.y):
+		var count := int(ring.y * lerpf(0.55, 1.0, minf(size, 1.0)))
+		for i in count:
 			# Sampling by length spaces the stars evenly along the outline.
-			var point := outline.sample_baked(outline.get_baked_length() * i / ring.y).rotated(tilt)
-			var v := point * speed * ring.x * randf_range(0.985, 1.015)
-			_star(Kind.PEONY, at, Vector3(v.x, v.y, 0.0), 2.8, color, 1.5)
+			var point := outline.sample_baked(outline.get_baked_length() * i / count)
+			var v := pose * Vector3(point.x, point.y, 0.0) * speed * ring.x * randf_range(0.985, 1.015)
+			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, color, color, 1.2)
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
 

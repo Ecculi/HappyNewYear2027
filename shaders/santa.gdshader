@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// Santa is dim as if in moonlight and lights up in the colours of the bursts.
+// Santa is bright enough to stand out and picks up the colours of the bursts.
 // The light falloff is the same as in sky.gdshader.
 
 const int LIGHTS = 12;
@@ -16,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 light = vec3(0.30, 0.33, 0.42);
+	vec3 light = vec3(0.88, 0.90, 0.98);
 	for (int i = 0; i < LIGHTS; i++) {
 		vec2 d = (screen - light_pos[i].xy) / max(light_pos[i].z, 1.0);
 		float a = 1.0 / (1.0 + dot(d, d) * 3.0);
@@ -24,5 +24,5 @@ void fragment() {
 		vec3 c = light_color[i].rgb;
 		light += mix(c, vec3(max(c.r, max(c.g, c.b))), 0.35) * a * 1.3;
 	}
-	COLOR.rgb *= min(light, vec3(1.25));
+	COLOR.rgb *= min(light, vec3(1.5));
 }
