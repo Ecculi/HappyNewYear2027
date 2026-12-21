@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/fireworks.gd" id="2"]
@@ -36,15 +36,6 @@ corner_radius_bottom_left = 8
 content_margin_top = 13.0
 content_margin_bottom = 13.0
 bg_color = Color(1, 0.78, 0.35, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="start_disabled"]
-content_margin_top = 13.0
-content_margin_bottom = 13.0
-bg_color = Color(0.16, 0.16, 0.2, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -103,7 +94,6 @@ theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("start")
 theme_override_styles/hover = SubResource("start")
 theme_override_styles/pressed = SubResource("start")
-theme_override_styles/disabled = SubResource("start_disabled")
 text = "Aloita"
 
 [node name="Licenses" type="Button" parent="UI/Prompt/Column"]

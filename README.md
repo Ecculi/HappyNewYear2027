@@ -2,7 +2,7 @@
 
 Selaimessa toimiva ilotulitustervehdys (Godot 4.7, GDScript). Kirjoita teksti, niin
 ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pallot
-osuvat kirjaimiin ja hajoavat sirpaleiksi.
+osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotulitus.
 
 - Aloitusnäytön kieli vaihtuu lipusta: suomi, ruotsi, englanti, puola, viro, norja,
   tanska, saksa, ranska, espanja tai ukraina.

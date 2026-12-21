@@ -161,13 +161,13 @@ func _show_prompt() -> void:
 
 
 func _on_start() -> void:
-	var message := _clean(_edit.text)
-	if not message.is_empty():
-		_begin(message)
+	_begin(_clean(_edit.text))
 
 
 func _begin(message: String) -> void:
 	_message = message
+	# Without a text there is nothing to share.
+	_copy.visible = not message.is_empty()
 	_edit.release_focus()
 	_prompt.hide()
 	_bar.show()
@@ -183,7 +183,6 @@ func _on_text_changed() -> void:
 		_edit.text = _edit.text.left(MAX_LENGTH)
 		_edit.set_caret_line(line)
 		_edit.set_caret_column(column)
-	_start.disabled = _clean(_edit.text).is_empty()
 
 
 func _on_copy() -> void:
