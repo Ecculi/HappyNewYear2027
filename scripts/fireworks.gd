@@ -17,7 +17,7 @@ enum Shape { NORMAL, HEART, SWIRL }
 
 const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9]
 const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.1, 1.8, 0.3, 0.02, 0.28]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -621,9 +621,9 @@ func _burst_swirl(at: Vector3) -> void:
 
 
 ## `power` and `reach` scale the brightness and the radius of the light on the sky.
-func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0, reach := 1.0) -> void:
+func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0, reach := 1.0, ball := 1.0) -> void:
 	var in_front := at.z > 0.0
-	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, 26.0 if in_front else 46.0)
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, (26.0 if in_front else 46.0) * ball)
 	_lights.append({
 		time = now, position = at, color = light,
 		power = power * (0.55 if in_front else 1.0) * (0.6 if at.z < FAR_Z else 1.0), decay = decay,

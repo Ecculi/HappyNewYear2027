@@ -6,6 +6,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
+- Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
+  risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus ja monipommi.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
   suuri kultavanainen raketti räjähtää.
@@ -38,6 +40,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
+| `scripts/shells.gd` | Erikoispommit |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
