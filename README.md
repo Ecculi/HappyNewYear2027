@@ -39,7 +39,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
-| `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet |
+| `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |

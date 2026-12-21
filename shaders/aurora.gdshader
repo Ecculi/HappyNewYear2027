@@ -1,92 +1,92 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// Northern lights: glowing curtains hanging high above a viewer who looks up at
-// a low angle. Every pixel marches upwards through the glowing layer of air. The
-// curtains depend only on the position on the ground plan, so marching smears
-// them into the tall vertical rays of a real aurora.
+// Northern lights, from the sky of RuneDraught (sky_dome.gdshader): a winding band
+// on a plane high above, sampled at several heights. The same pattern seen at
+// different heights smears into the tall vertical rays of a real aurora. The lowest
+// layer gives a crisp green lower edge, the upper ones fade to violet and red.
 //
-// Drawn small and stored as a square root, which keeps dark gradients smooth in
-// 8 bits. sky.gdshader squares it again.
+// Drawn small and stored gamma encoded, ready to be added to the picture.
 
-const int STEPS = 82;
+const int STEPS = 40;
 
-uniform sampler2D noise_map : repeat_enable, filter_linear;
+// White noise, one texel per lattice point. The original computes it from a hash,
+// but that shows seams on phones, whose GPUs round differently.
+uniform sampler2D cells : repeat_enable, filter_linear;
 uniform float aspect = 1.78;
 uniform float time;
-uniform float intensity = 0.0;
-uniform vec2 offset;
-uniform float heading;
-uniform float stretch = 1.0;
-uniform float height = 1.0;
-uniform float sharpness = 1.0;
-// 0 = a lone band on a dark sky, 1 = curtains all over it.
+uniform float strength = 0.0;
+uniform vec3 low_color = vec3(0.18, 1.0, 0.45);
+uniform vec3 high_color = vec3(0.55, 0.22, 0.85);
+uniform float folds = 1.0;
+uniform float height = 3.2;
+// Distance of the band; a larger one hangs lower.
+uniform float distance_out = 3.6;
+// Place along the band, different in every display.
+uniform float along_offset = 0.0;
+// How much there is besides the main band: 0 = a part of it, 1 = both bands whole.
 uniform float amount = 0.5;
-// How far away the curtains go on. Distant ones hang lower on the screen, so this
-// decides how far down from the top edge the lights come.
-uniform float reach = 9.0;
-uniform vec3 low_color;
-uniform vec3 middle_color;
-uniform vec3 high_color;
+// Moves the picture down from the upper part of the screen.
+uniform float lower = 0.0;
 
-// Brightness of the curtains above one point of the ground plan.
-float curtains(vec2 p) {
-	vec4 slow = textureLod(noise_map, p * 0.021 + vec2(time * 0.00050, -time * 0.00035), 0.0);
-	vec2 warped = p + (slow.xy - 0.5) * 5.0;
-	vec4 folds = textureLod(noise_map, warped * 0.034 + vec2(-time * 0.00085, time * 0.0006), 0.0);
-	// Contour lines of smooth noise make long, winding, folded sheets.
-	float field = folds.x + (folds.y - 0.5) * 0.16;
-	float distance_to_sheet = abs(field - 0.5);
-	float sheet = exp(-distance_to_sheet * 46.0 * sharpness);
-	// Rich displays have more sheets beside the main one.
-	float distance_to_second = min(abs(field - 0.36), abs(field - 0.64));
-	sheet += exp(-distance_to_second * 46.0 * sharpness) * smoothstep(0.45, 1.0, amount) * 0.8;
-	float veil = exp(-distance_to_sheet * 9.0) * mix(0.05, 0.14, amount);
-	// Fine rays inside the sheets drift sideways and flicker.
-	float rays = textureLod(noise_map, warped * 0.42 + vec2(time * 0.0065, 0.0), 0.0).z;
-	rays = mix(0.35, 1.5, smoothstep(0.25, 0.75, rays));
-	// Whole regions brighten and fade.
-	float threshold = mix(0.42, 0.16, amount);
-	float activity = smoothstep(threshold, threshold + 0.3, textureLod(noise_map, p * 0.013 + vec2(time * 0.0016, 0.3), 0.0).w);
-	return (sheet * rays + veil) * (mix(0.22, 0.45, amount) + activity);
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = p - i;
+	f = f * f * (3.0 - 2.0 * f);
+	return textureLod(cells, (i + f + 0.5) / 256.0, 0.0).r;
+}
+
+float fbm(vec2 p) {
+	return 0.5 * noise(p) + 0.27 * noise(p * 2.03 + 3.1) + 0.14 * noise(p * 4.1 + 7.7) + 0.09 * noise(p * 8.3 + 1.3);
+}
+
+// Brightness of the main and the far band at a point of the plane.
+vec2 curtain(vec2 p, float t) {
+	p.x = p.x * folds + along_offset;
+	// The middle line of the band winds slowly, as if carried by a wind.
+	float wave = (fbm(vec2(p.x * 0.22 + t * 0.035, t * 0.021)) - 0.5) * 3.4
+			+ sin(p.x * 0.45 + t * 0.11) * 0.55 + sin(p.x * 1.3 - t * 0.27) * 0.12;
+	float d = p.y + distance_out - wave;
+	// Crisp at the far side, which is the lower edge, and soft towards the viewer.
+	float band = exp(-d * d * (d > 0.0 ? 14.0 : 2.6));
+
+	float wave2 = (fbm(vec2(p.x * 0.17 - t * 0.02 + 11.0, t * 0.017 + 5.0)) - 0.5) * 4.0;
+	float d2 = p.y + distance_out + 2.3 - wave2;
+	float band2 = exp(-d2 * d2 * (d2 > 0.0 ? 9.0 : 1.8));
+
+	// Fine rays stream along the curtain.
+	float along = p.x + wave * 2.5;
+	float rays = noise(vec2(along * 7.0 + t * 0.9, t * 0.35)) * 0.6 + noise(vec2(along * 19.0 - t * 1.7, t * 0.6)) * 0.4;
+	rays = 0.25 + 1.1 * pow(rays, 2.2);
+	// Waves of brightness run through it.
+	float surge = 0.45 + 0.55 * smoothstep(0.2, 0.9, noise(vec2(along * 0.6 - t * 0.55, t * 0.08)));
+	float rays2 = 0.35 + 0.9 * pow(noise(vec2(p.x * 9.0 - t * 0.5, 3.0)), 2.0);
+	// In scant displays only stretches of the band glow.
+	float gaps = smoothstep(0.5 - amount, 1.25 - amount, noise(vec2(p.x * 0.25 + t * 0.02, 40.0)));
+	return vec2(band * rays * surge * gaps, band2 * rays2 * 0.55 * smoothstep(0.25, 0.85, amount));
 }
 
 void fragment() {
-	vec2 p = vec2((UV.x - 0.5) * aspect, 0.5 - UV.y);
-	vec3 ray = normalize(vec3(p.x, max(p.y + 0.35, 0.04), 1.15));
-	float c = cos(heading);
-	float s = sin(heading);
-
-	// Below the lights there is nothing to add up.
-	bool empty = ray.z * 4.0 / ray.y > reach * 1.1;
-
-	// A different start per pixel hides the steps of the march.
-	float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	// Narrow screens see a little more to the sides.
+	float wide = aspect < 1.0 ? 1.4 : 1.0;
+	vec3 dir = normalize(vec3((UV.x - 0.5) * aspect * 1.7 * wide, (0.5 - UV.y + lower) * 1.7, -1.0));
 	vec3 light = vec3(0.0);
-	for (int i = 0; i < STEPS; i++) {
-		if (empty) {
-			break;
+	if (dir.y > 0.01) {
+		// A different start per pixel hides the layers.
+		float jitter = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+		vec3 middle = mix(low_color, high_color, 0.32);
+		vec3 top = mix(high_color, vec3(0.75, 0.12, 0.25), 0.65);
+		for (int i = 0; i < STEPS; i++) {
+			float layer = (float(i) + jitter) / float(STEPS);
+			vec2 p = dir.xz * ((1.0 + layer * layer * height) / dir.y);
+			vec2 c = curtain(p, time);
+			vec3 tint = layer < 0.25 ? mix(low_color, middle, layer / 0.25)
+					: layer < 0.6 ? mix(middle, high_color, (layer - 0.25) / 0.35)
+					: mix(high_color, top, (layer - 0.6) / 0.4);
+			light += tint * (c.x + c.y * 0.8) * exp(-layer * 3.2);
 		}
-		float h = (float(i) + jitter) / float(STEPS);
-		// Finer steps near the lower edge, where the detail is.
-		h = h * (0.45 + 0.55 * h);
-		vec3 at = ray * (4.0 + h * 3.4 * height) / ray.y;
-		// The rest of the ray is beyond the farthest curtains.
-		if (at.z > reach * 1.1) {
-			break;
-		}
-		vec2 ground = vec2(c * at.x - s * at.z, s * at.x + c * at.z);
-		ground *= 1.7;
-		ground.x *= stretch;
-		// A crisp lower edge and a long fade upwards.
-		float profile = smoothstep(0.0, 0.05, h) * exp(-h * 3.6);
-		vec3 tint = mix(low_color, middle_color, smoothstep(0.05, 0.42, h));
-		tint = mix(tint, high_color, smoothstep(0.35, 0.9, h));
-		profile *= 1.0 - smoothstep(reach * 0.65, reach * 1.1, at.z);
-		float step_size = 0.45 + 1.1 * h;
-		light += tint * curtains(ground + offset) * profile * step_size;
+		// Far away the curtain is seen through more air.
+		light *= 3.0 / float(STEPS) * smoothstep(0.03, 0.32, dir.y) * strength;
 	}
-	light *= 17.0 / float(STEPS);
-	light = 1.0 - exp(-light * intensity);
-	COLOR = vec4(sqrt(light), 1.0);
+	COLOR = vec4(pow(min(light, vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
 }

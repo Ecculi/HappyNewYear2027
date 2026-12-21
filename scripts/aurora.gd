@@ -15,7 +15,7 @@ const MAX_WIDTH := 480.0
 const MANUAL_FADE_IN := 3.0
 const HIDE_SECONDS := 1.5
 
-## Four independent smooth noises in one tiling texture; the sky's smoke uses it too.
+## Four independent smooth noises in one tiling texture for the smoke of the sky.
 var noise_map := _build_noise()
 
 var _material := ShaderMaterial.new()
@@ -28,6 +28,7 @@ var _amount := 0.5
 var _swell := 0.3
 var _phase := 0.0
 var _pace := 1.0
+var _start := 0.0
 
 var _manual := false
 var _manual_start := 0.0
@@ -42,7 +43,7 @@ var _last_clock := 0.0
 func _ready() -> void:
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_material.shader = preload("res://shaders/aurora.gdshader")
-	_material.set_shader_parameter("noise_map", noise_map)
+	_material.set_shader_parameter("cells", _build_cells())
 	_canvas.material = _material
 	add_child(_canvas)
 
@@ -89,13 +90,13 @@ func advance(clock: float) -> bool:
 	if level <= 0.0:
 		render_target_update_mode = SubViewport.UPDATE_DISABLED
 		return false
-	# Uneven swelling: quiet spells and sudden flare-ups, never the same twice.
+	# Uneven swelling, never the same twice.
 	var wave := 0.6 * sin(age * 0.17 + _phase) + 0.4 * sin(age * 0.43 + _phase * 2.7)
 	level *= exp(wave * _swell)
-	var spread := 0.22 * sin(age * 0.11 + _phase * 1.9)
+	var spread := 0.12 * sin(age * 0.11 + _phase * 1.9)
 	_material.set_shader_parameter("amount", clampf(_amount + spread, 0.0, 1.0))
-	_material.set_shader_parameter("intensity", level * _brightness)
-	_material.set_shader_parameter("time", age * _pace)
+	_material.set_shader_parameter("strength", level * _brightness)
+	_material.set_shader_parameter("time", _start + age * _pace)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	return true
 
@@ -130,35 +131,43 @@ func _choose_look(display: int) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = hash(display)
 	_duration = random.randf_range(65.0, 120.0)
-	# From a faint lone band to a storm that fills the sky. Rich displays tend to
-	# be bright too, but not always.
-	_amount = random.randf()
-	_brightness = lerpf(0.5, 1.7, clampf(lerpf(_amount, random.randf(), 0.5), 0.0, 1.0))
-	# Mostly in the upper part of the screen; one in seven comes further down.
-	var reach := random.randf_range(22.0, 30.0) if random.randf() < 0.14 else random.randf_range(11.0, 16.0)
-	_material.set_shader_parameter("reach", reach)
-	_swell = random.randf_range(0.2, 0.75)
+	# From a few faint stretches to two whole bands. Rich displays tend to be brighter
+	# too, but not always.
+	_amount = random.randf_range(0.4, 1.0)
+	_brightness = lerpf(0.75, 1.35, lerpf(_amount, random.randf(), 0.5))
+	_swell = random.randf_range(0.12, 0.4)
 	_phase = random.randf() * TAU
-	_pace = random.randf_range(0.8, 1.7)
-	_material.set_shader_parameter("offset", Vector2(random.randf(), random.randf()) * 60.0)
-	_material.set_shader_parameter("heading", random.randf_range(-0.7, 0.7))
-	_material.set_shader_parameter("stretch", random.randf_range(0.55, 1.1))
-	_material.set_shader_parameter("height", random.randf_range(0.75, 1.5))
-	_material.set_shader_parameter("sharpness", random.randf_range(0.7, 1.3))
-	# Oxygen glows green low down and red high up, nitrogen violet. Green is the
-	# most common in nature, so most of the displays are led by it.
-	var looks: Array[Array] = [
-		[Color(0.16, 1.0, 0.42), Color(0.08, 0.75, 0.50), Color(0.30, 0.18, 0.70)],
-		[Color(0.16, 1.0, 0.42), Color(0.08, 0.75, 0.50), Color(0.30, 0.18, 0.70)],
-		[Color(0.35, 1.0, 0.35), Color(0.30, 0.70, 0.35), Color(0.85, 0.10, 0.22)],
-		[Color(0.20, 0.95, 0.60), Color(0.18, 0.50, 0.85), Color(0.60, 0.15, 0.85)],
-		[Color(0.40, 0.95, 0.50), Color(0.65, 0.30, 0.70), Color(0.95, 0.12, 0.45)],
+	_start = random.randf() * 300.0
+	# The looks of RuneDraught: a green curtain, a low turquoise arc, tall violet folds
+	# and a rose glow. Green is the most common in nature.
+	var looks: Array[Dictionary] = [
+		{low = Vector3(0.18, 1.0, 0.45), high = Vector3(0.55, 0.22, 0.85), distance = 3.6, folds = 1.0, height = 3.2, pace = 1.0},
+		{low = Vector3(0.08, 0.90, 0.85), high = Vector3(0.15, 0.48, 1.0), distance = 4.5, folds = 0.45, height = 1.8, pace = 0.6},
+		{low = Vector3(0.48, 0.40, 1.0), high = Vector3(1.0, 0.22, 0.72), distance = 3.2, folds = 2.2, height = 4.1, pace = 1.25},
+		{low = Vector3(1.0, 0.38, 0.48), high = Vector3(0.85, 0.22, 0.38), distance = 4.0, folds = 1.45, height = 2.7, pace = 0.82},
 	]
-	var look: Array = looks[random.randi() % looks.size()]
-	for i in 3:
-		var color: Color = look[i]
-		var parameter: String = ["low_color", "middle_color", "high_color"][i]
-		_material.set_shader_parameter(parameter, Vector3(color.r, color.g, color.b))
+	var look := looks[[0, 0, 0, 0, 1, 1, 2, 3][random.randi() % 8]]
+	_pace = look.pace * random.randf_range(0.85, 1.2)
+	_material.set_shader_parameter("low_color", look.low)
+	_material.set_shader_parameter("high_color", look.high)
+	_material.set_shader_parameter("distance_out", look.distance * random.randf_range(0.9, 1.1))
+	_material.set_shader_parameter("folds", look.folds * random.randf_range(1.2, 2.0))
+	_material.set_shader_parameter("height", look.height * random.randf_range(0.8, 1.2))
+	_material.set_shader_parameter("along_offset", random.randf_range(-60.0, 60.0))
+	# Mostly in the upper part of the screen; one in seven comes further down.
+	_material.set_shader_parameter("lower", random.randf_range(0.12, 0.25) if random.randf() < 0.14 else 0.0)
+
+
+## One random value per texel; the shader smooths between them.
+static func _build_cells() -> ImageTexture:
+	const SIZE := 256
+	var random := RandomNumberGenerator.new()
+	random.seed = 2027
+	var data := PackedByteArray()
+	data.resize(SIZE * SIZE)
+	for i in data.size():
+		data[i] = random.randi() & 255
+	return ImageTexture.create_from_image(Image.create_from_data(SIZE, SIZE, false, Image.FORMAT_R8, data))
 
 
 static func _build_noise() -> ImageTexture:

@@ -45,8 +45,7 @@ void fragment() {
 				a += texture(aurora, UV + vec2(float(x), float(y)) * texel).rgb;
 			}
 		}
-		a /= 9.0;
-		c += a * a;
+		c += a / 9.0;
 	}
 	// Dither hides 8-bit banding in the dark gradients, but keep black black.
 	c += (hash(p + fract(now) * 61.0) - 0.5) / 255.0 * step(0.002, max(c.r, max(c.g, c.b)));

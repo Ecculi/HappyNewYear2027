@@ -12,12 +12,12 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH }
 enum Shape { NORMAL, HEART, SWIRL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 22.0, 22.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.75, 0.05]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.1, 1.8, 0.3, 0.02, 0.28]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -44,6 +44,8 @@ const PALETTE: Array[Color] = [
 	Color(0.72, 0.28, 1.0), Color(1.0, 0.25, 0.65), Color(0.95, 0.95, 1.0),
 ]
 const GOLD := Color(1.0, 0.62, 0.22)
+# How many of the ordinary rockets carry a special shell.
+const SPECIAL_SHARE := 0.55
 
 var running := false
 var santa := Santa.new()
@@ -62,6 +64,7 @@ var _aurora := Aurora.new()
 var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
 var _mask_text := TextLayer.new()
+var _shells := Shells.new(self)
 
 var _message := ""
 var _view := Vector2(1280, 720)
@@ -491,6 +494,9 @@ func _update_rockets() -> void:
 # --- Bursts --------------------------------------------------------------------
 
 func _burst(at: Vector3) -> void:
+	if randf() < SPECIAL_SHARE:
+		_shells.burst_next(at)
+		return
 	var in_front := at.z > 0.0
 	var color: Color = PALETTE.pick_random()
 	var second := color
@@ -570,39 +576,45 @@ func _burst_heart(at: Vector3) -> void:
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
 
 
-## A spinning spiral: glittering arms wind out of the middle, each led by a bright
-## star, and the colour of an arm changes on the way out.
+## A spinning shell. The canister turns fast and throws sparks out of its nozzles for
+## a moment. Every spark flies straight on, but each one leaves in a slightly different
+## direction than the one before, and that draws the arms of the spiral.
 func _burst_swirl(at: Vector3) -> void:
-	const ARMS := 8
+	const ARMS := 6
+	const SECONDS := 1.1
 	var colors: Array[PackedColorArray] = [
-		[Color(1.0, 0.62, 0.25), Color(0.8, 0.3, 1.0)],
-		[Color(0.85, 0.95, 0.35), Color(0.1, 0.95, 0.75)],
-		[Color(0.2, 0.75, 1.0), Color(0.5, 0.35, 1.0)],
-		[Color(1.0, 0.45, 0.6), Color(0.25, 0.5, 1.0)],
+		[Color(0.8, 0.3, 1.0), Color(1.0, 0.62, 0.25)],
+		[Color(0.1, 0.95, 0.75), Color(0.85, 0.95, 0.35)],
+		[Color(0.35, 0.4, 1.0), Color(0.2, 0.8, 1.0)],
 	]
-	var spin := randf_range(2.6, 3.6) * (1.0 if randf() < 0.5 else -1.0)
-	var twist := randf_range(2.6, 3.4) * signf(spin)
-	var radius := minf(_view.x / _scale * 0.55, 460.0) * randf_range(0.85, 1.1)
+	var k := DRAG[Kind.SWIRL]
+	var g := GRAVITY[Kind.SWIRL]
+	var turn := randf_range(3.0, 4.0) * (1.0 if randf() < 0.5 else -1.0)
+	var speed := minf(_view.x / _scale * 0.55, 440.0) * randf_range(0.85, 1.1) * k
 	var start := randf() * TAU
-	# The point of an arm at `along` (0 = middle, 1 = tip) as a start velocity.
-	var aim := func(arm: int, along: float, stray: float) -> Vector3:
-		var point := Vector2.from_angle(start + TAU * arm / ARMS + twist * along) * along
-		point += Vector2.from_angle(randf() * TAU) * absf(randfn(0.0, stray))
-		return Vector3(point.x, point.y, 0.0) * radius * DRAG[Kind.SWIRL] + Vector3(0.0, 0.0, spin)
+	# The axis points roughly at the viewer; the tilt keeps the disc behind the text.
+	var tilt := Basis(Vector3.RIGHT.rotated(Vector3.BACK, randf() * TAU), randf_range(0.1, 0.45))
+	# `moment` runs from the first spark (0) to the last (1).
+	var throw := func(kind: Kind, arm: int, moment: float, scatter: float, life: float, color: Color, size: float) -> void:
+		var t := moment * SECONDS
+		var angle := start + TAU * arm / ARMS + turn * moment
+		var out := Vector3(cos(angle), sin(angle), 0.0)
+		# The pressure drops, so later sparks are slower. The rim adds some sideways speed.
+		var v := out * lerpf(1.0, 0.22, moment) + Vector3(-out.y, out.x, 0.0) * 0.08 * signf(turn)
+		v = tilt * v * speed + _random_direction() * speed * scatter
+		_spawn(kind, Ballistics.position(at, Vector3.ZERO, k, g, t), v, now + t, life, color, size)
 	for arm in ARMS:
-		# Every other arm is shorter.
-		var reach := 1.0 if arm % 2 == 0 else 0.8
 		var pair := colors[arm % colors.size()]
-		for i in 34:
-			var along := reach * (i + 1) / 35.0
-			_spawn(Kind.SWIRL, at, aim.call(arm, along, 0.0), now, randf_range(3.4, 4.2),
-					pair[0].lerp(pair[1], along), 2.6)
-		for i in 120:
-			var along := reach * sqrt(randf())
-			_spawn(Kind.SWIRL_DUST, at, aim.call(arm, along, 0.02 + 0.055 * along), now, randf_range(2.8, 5.2),
-					pair[0].lerp(pair[1], along).lerp(Color.WHITE, randf() * 0.25), randf_range(1.2, 2.6))
-		_spawn(Kind.SWIRL, at, aim.call(arm, reach * 1.04, 0.0), now, 5.2,
-				pair[1].lerp(Color.WHITE, 0.35), 7.0)
+		for i in 52:
+			var moment := i / 51.0
+			throw.call(Kind.SWIRL, arm, moment, 0.004, randf_range(2.9, 3.5) - moment * 0.7,
+					pair[0].lerp(pair[1], moment), 7.0 if i == 0 else 3.6)
+		for i in 110:
+			var moment := randf()
+			throw.call(Kind.SWIRL_DUST, arm, moment, randf_range(0.02, 0.09), randf_range(2.0, 4.2) - moment * 0.7,
+					pair[0].lerp(pair[1], moment).lerp(Color.WHITE, randf() * 0.25), randf_range(1.2, 2.4))
+	# The glowing canister itself.
+	_spawn(Kind.SWIRL, at, Vector3.ZERO, now, SECONDS * 1.15, Color(1.0, 0.9, 0.75), 7.0)
 	var glow := Color(0.4, 0.3, 1.0)
 	_flash(at, glow, glow, 2.2)
 	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
