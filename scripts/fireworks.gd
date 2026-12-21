@@ -5,7 +5,7 @@ extends Node2D
 ## World units: origin in the middle of the screen, the view is 1000 units tall
 ## (or 700 wide on narrow screens). See Ballistics for the axes.
 
-signal rocket_launched
+signal rocket_launched(flight: Flight, duration: float, distance: float)
 signal shell_burst(strength: float, distance: float)
 signal stars_crackled
 signal text_hit
@@ -14,6 +14,8 @@ signal minute_struck
 
 enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE }
 enum Shape { NORMAL, HEART, SWIRL }
+## How a rocket flies, which decides how it sounds.
+enum Flight { RISE, DRAWN, SPIRAL }
 
 const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0]
 const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0]
@@ -602,7 +604,7 @@ func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: flo
 		var speed := Ballistics.velocity(v, k, g, duration)
 		carry = speed.normalized() * MAX_CARRY * (1.0 - exp(-speed.length() / 1800.0))
 	_rockets.append({time = now + duration, position = target, shape = shape, burst = burst, carry = carry})
-	rocket_launched.emit()
+	rocket_launched.emit(Flight.DRAWN if kind == Kind.COMET else Flight.RISE, duration, 1.0 - target.z / 600.0)
 
 
 ## One puff of the smoke trail. It shows only in the light of the bursts and of the

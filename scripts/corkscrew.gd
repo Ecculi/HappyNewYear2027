@@ -100,7 +100,7 @@ func _fly(side: float, height: float, z: float, pair: PackedColorArray, turn: fl
 		time = now + duration, position = _head(from, v, duration, turn), shape = Fireworks.Shape.NORMAL,
 		burst = _finish.bind(pair), carry = Ballistics.velocity(v, k, g, duration) * 0.6,
 	})
-	_show.rocket_launched.emit()
+	_show.rocket_launched.emit(Fireworks.Flight.SPIRAL, duration, 1.0 - z / 600.0)
 
 
 func _head(from: Vector3, v: Vector3, t: float, turn: float) -> Vector3:

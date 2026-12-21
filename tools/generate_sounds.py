@@ -50,6 +50,67 @@ def launch(seconds=1.6):
     return out
 
 
+def sputter(seconds=1.3):
+    """A rougher, shorter rise: the hiss stutters as the motor burns unevenly."""
+    out, a, b, gate = [], 0.0, 0.0, 1.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        a += (0.25 + 0.3 * t / seconds) * (random.uniform(-1, 1) - a)
+        b += 0.06 * (a - b)
+        if i % 400 == 0:
+            gate = random.uniform(0.35, 1.0)
+        envelope = min(t / 0.02, 1.0) * (1 - t / seconds) ** 1.2
+        out.append((a - b) * envelope * gate)
+    return out
+
+
+def whistle(seconds, start, end, wobble, breath):
+    """A whistling rocket: a clear tone that glides from `start` to `end` Hz."""
+    out, phase, a = [], 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        glide = t / seconds
+        frequency = start + (end - start) * glide ** 0.7
+        frequency *= 1 + wobble * math.sin(2 * math.pi * 7.5 * t)
+        phase += 2 * math.pi * frequency / RATE
+        a += 0.3 * (random.uniform(-1, 1) - a)
+        tone = math.sin(phase) + 0.25 * math.sin(2 * phase) + 0.1 * math.sin(3 * phase)
+        envelope = min(t / 0.12, 1.0) * (1 - glide) ** 0.6
+        out.append((tone * (1 - breath) + a * breath * 2.0) * envelope)
+    return out
+
+
+def streak(seconds=0.9):
+    """A fast swish that falls in pitch as it passes, for a rocket drawn by hand."""
+    out, low, band = [], 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        glide = t / seconds
+        cutoff = 0.55 * (1 - glide) ** 1.5 + 0.04
+        low += cutoff * (random.uniform(-1, 1) - low)
+        band += 0.12 * (low - band)
+        envelope = min(t / 0.01, 1.0) * math.exp(-glide * 3.2)
+        out.append((low - band) * envelope)
+    return out
+
+
+def spiral(seconds=3.2, turn=14.0):
+    """A corkscrew: a whistle that warbles and swells with every turn of the head."""
+    out, phase, a, b = [], 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        glide = t / seconds
+        spin = math.sin(turn * t)
+        frequency = (900 + 500 * glide) * (1 + 0.09 * spin)
+        phase += 2 * math.pi * frequency / RATE
+        a += 0.35 * (random.uniform(-1, 1) - a)
+        b += 0.05 * (a - b)
+        swell = 0.55 + 0.45 * spin
+        envelope = min(t / 0.08, 1.0) * (1 - glide) ** 0.8
+        out.append((0.8 * math.sin(phase) + 1.6 * (a - b)) * swell * envelope)
+    return out
+
+
 def clicks(seconds, count, decay, spread):
     out = [0.0] * int(RATE * seconds)
     for _ in range(count):
@@ -70,3 +131,9 @@ save("boom2.wav", boom(2.3, 34, 1.9))
 save("launch.wav", launch())
 save("crackle.wav", clicks(1.3, 85, 420, 1.0))
 save("hit.wav", clicks(0.6, 28, 900, 1.8))
+save("launch2.wav", launch(2.1))
+save("sputter.wav", sputter())
+save("whistle1.wav", whistle(1.9, 1300, 2600, 0.0, 0.25))
+save("whistle2.wav", whistle(2.0, 2200, 1500, 0.015, 0.15), 0.7)
+save("streak.wav", streak())
+save("spiral.wav", spiral())

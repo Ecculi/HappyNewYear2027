@@ -3,6 +3,16 @@ extends Node
 ## Plays the firework sounds, delayed a little like real distant ones.
 
 const LAUNCH := preload("res://audio/launch.wav")
+## Ways an ordinary rocket can rise: the stream, the volume and how likely it is.
+const RISES: Array[Dictionary] = [
+	{stream = preload("res://audio/launch.wav"), volume = -25.0, weight = 3.0},
+	{stream = preload("res://audio/launch2.wav"), volume = -26.0, weight = 2.0},
+	{stream = preload("res://audio/sputter.wav"), volume = -26.0, weight = 2.0},
+	{stream = preload("res://audio/whistle1.wav"), volume = -33.0, weight = 1.2},
+	{stream = preload("res://audio/whistle2.wav"), volume = -33.0, weight = 1.0},
+]
+const STREAK := preload("res://audio/streak.wav")
+const SPIRAL := preload("res://audio/spiral.wav")
 const BOOMS: Array[AudioStream] = [preload("res://audio/boom1.wav"), preload("res://audio/boom2.wav")]
 const CRACKLE := preload("res://audio/crackle.wav")
 const HIT := preload("res://audio/hit.wav")
@@ -18,6 +28,7 @@ var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _last_crackle := -10.0
 var _last_hit := -10.0
+var _last_rise := -1
 
 
 func _ready() -> void:
@@ -32,13 +43,45 @@ func _input(event: InputEvent) -> void:
 		_unlocked = true
 
 
-func launch() -> void:
-	_play(LAUNCH, -19.0, randf_range(0.85, 1.2))
+## The sound is stretched to end about when the rocket bursts, and fades with distance.
+func launch(flight: Fireworks.Flight, duration: float, distance: float) -> void:
+	var far := clampf(-6.0 * (distance - 1.45), -20.0, 4.0)
+	match flight:
+		Fireworks.Flight.DRAWN:
+			# The faster it was drawn, the sharper the swish.
+			_play(STREAK, -21.0 + far, clampf(_length(STREAK) / duration, 0.6, 1.8) * randf_range(0.92, 1.08))
+		Fireworks.Flight.SPIRAL:
+			_play(SPIRAL, -23.0 + far, clampf(_length(SPIRAL) / duration, 0.9, 1.25) * randf_range(0.94, 1.06))
+		_:
+			var rise := _pick_rise()
+			var stretch := clampf(_length(rise.stream) / duration, 0.7, 1.35)
+			_play(rise.stream, rise.volume + far, stretch * randf_range(0.88, 1.12))
+
+
+## Never the same rise twice in a row.
+func _pick_rise() -> Dictionary:
+	var total := 0.0
+	for i in RISES.size():
+		if i != _last_rise:
+			total += RISES[i].weight
+	var roll := randf() * total
+	for i in RISES.size():
+		if i == _last_rise:
+			continue
+		roll -= RISES[i].weight
+		if roll <= 0.0:
+			_last_rise = i
+			break
+	return RISES[_last_rise]
+
+
+func _length(stream: AudioStream) -> float:
+	return stream.get_length()
 
 
 ## The big rocket rises for longer and sounds heavier.
 func comet() -> void:
-	_play(LAUNCH, -11.0, 0.5)
+	_play(LAUNCH, -16.0, 0.5)
 
 
 func boom(strength: float, distance: float) -> void:

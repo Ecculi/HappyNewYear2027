@@ -29,7 +29,7 @@ var _press_time := 0
 @onready var _start: Button = %Start
 @onready var _bar: Control = %Bar
 @onready var _copy: Button = %Copy
-@onready var _mute: Button = %Mute
+@onready var _speaker: SpeakerButton = %Speaker
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
 @onready var _salvo: Button = %Salvo
@@ -57,7 +57,7 @@ func _ready() -> void:
 	_edit.text_set.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
-	_mute.pressed.connect(_on_mute)
+	_speaker.pressed.connect(_on_mute)
 	_debug = _is_debug()
 	_aurora.visible = _debug
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
@@ -172,6 +172,7 @@ func _show_prompt() -> void:
 	_fireworks.stop()
 	ShareLink.clear_page()
 	_bar.hide()
+	_speaker.hide()
 	_prompt.show()
 	_edit.text = _message
 	_on_text_changed()
@@ -216,6 +217,7 @@ func _begin(message: String) -> void:
 	# A visitor sees nothing but the show: the address is the link, and reloading
 	# the page asks for a new text.
 	_bar.visible = _debug
+	_speaker.show()
 	_bar.modulate.a = 1.0
 	_bar_timer = BAR_VISIBLE_SECONDS
 	_fireworks.start(message)
@@ -239,7 +241,7 @@ func _on_copy() -> void:
 
 func _on_mute() -> void:
 	_sounds.muted = not _sounds.muted
-	_mute.text = "Äänet päälle" if _sounds.muted else "Mykistä"
+	_speaker.muted = _sounds.muted
 
 
 func _clean(raw: String) -> String:
