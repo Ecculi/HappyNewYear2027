@@ -67,6 +67,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |
 | `tools/generate_sounds.py` | Luo äänitiedostot |
+| `moottori/` | Asetukset, joilla sivun kevyt pelimoottori käännetään |
 | `tools/write_licenses.gd` | Kokoaa sivun lisenssitiedot julkaisun yhteydessä |
 | `tests/test_logic.gd` | Testit: `godot --headless --path . --script tests/test_logic.gd` |
 

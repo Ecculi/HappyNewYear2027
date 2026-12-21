@@ -1,6 +1,6 @@
 class_name Quad
 ## The square that sparks and snowflakes are drawn on, from -1 to 1. The engine's own
-## QuadMesh counts as 3D and is missing from an engine built without it (see kevyt/).
+## QuadMesh counts as 3D and is missing from an engine built without it (see moottori/).
 
 
 static func build() -> ArrayMesh:
