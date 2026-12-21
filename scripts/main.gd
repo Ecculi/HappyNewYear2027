@@ -51,7 +51,7 @@ func _ready() -> void:
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
 	_edit.text_changed.connect(_on_text_changed)
-	_edit.focus_entered.connect(_select_greeting, CONNECT_DEFERRED)
+	_edit.focus_entered.connect(_on_edit_focused, CONNECT_DEFERRED)
 	# The keyboard of a phone sets the whole text at once, which is a signal of its own.
 	_edit.text_set.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
@@ -176,6 +176,19 @@ func _show_prompt() -> void:
 	# On phones focusing here would pop up the keyboard uninvited.
 	if not DisplayServer.is_touchscreen_available():
 		_edit.grab_focus()
+
+
+func _on_edit_focused() -> void:
+	_select_greeting()
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		# The keyboard of a phone writes into a hidden field of the page, which has a caret
+		# of its own. It starts before the text, where nothing can be erased.
+		JavaScriptBridge.eval("""setTimeout(function () {
+			var field = document.activeElement;
+			if (field && field.tagName === 'TEXTAREA') {
+				field.setSelectionRange(%s, field.value.length);
+			}
+		}, 150)""" % ("0" if _edit.text == _greeting else "field.value.length"), true)
 
 
 ## Typing replaces the ready-made greeting; it need not be erased first.
