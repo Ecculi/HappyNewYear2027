@@ -75,22 +75,23 @@ func _init() -> void:
 			_check("%s in %s" % [character, language.name], character == " " or drawer.supports(character))
 	drawer.free()
 
-	# Snow and northern lights take turns, and neither opens a show.
+	# Snow and northern lights take turns, now and then both come, and neither opens a show.
 	var snow := Snow.new()
 	aurora = Aurora.new()
 	root.add_child(aurora)
 	var turns := ""
-	for second: int in range(300000, 303000, 50):
-		if second == 300000:
-			snow.begin(second)
-			aurora.begin(second)
-		snow.advance(second)
-		var lights := aurora.advance(second)
-		if snow.is_showing() and lights:
-			turns += "!"
-		elif (snow.is_showing() or lights) and not turns.ends_with("s" if snow.is_showing() else "a"):
-			turns += "s" if snow.is_showing() else "a"
-	_check("snow and lights take turns: " + turns, turns == "sasasasas")
+	var expected := "-"
+	snow.begin(300000)
+	aurora.begin(300000)
+	for period in range(1000, 1040):
+		if period > 1000:
+			expected += "!" if Snow.is_shared(period) else ("s" if period % 2 == 1 else "a")
+		snow.advance(period * 300.0 + 45.0)
+		var lights := aurora.advance(period * 300.0 + 45.0)
+		turns += "!" if snow.is_showing() and lights else ("s" if snow.is_showing() else ("a" if lights else "-"))
+	_check("snow and lights take turns: " + turns, turns == expected)
+	var shared := range(4000).filter(Snow.is_shared).size()
+	_check("both come %d times in 4000" % shared, shared > 800 and shared < 1200)
 	snow.back.free()
 	snow.front.free()
 	snow.free()

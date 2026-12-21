@@ -1,7 +1,7 @@
 class_name Snow
 extends Node
 ## Snow that floats down at every other display of the sky; the northern lights have
-## the ones in between. Follows from the clock like them and never opens a show.
+## the ones in between, and now and then both come together. Follows from the clock like them and never opens a show.
 ##
 ## The flakes are written once. The graphics card moves them, so a snowfall neither
 ## allocates memory nor costs anything while it does not snow.
@@ -11,6 +11,7 @@ const FADE_IN := 22.0
 const FADE_OUT := 18.0
 const MANUAL_FADE_IN := 4.0
 const HIDE_SECONDS := 2.0
+const SHARED_ONE_IN := 4
 
 ## Behind the text, and in front of it.
 var back := MultiMeshInstance2D.new()
@@ -33,7 +34,15 @@ var _hide_start := INF
 
 
 static func is_turn(period: int) -> bool:
-	return posmod(period, 2) == 1
+	return posmod(period, 2) == 1 or is_shared(period)
+
+
+## Whether it snows under northern lights: at random, one display in SHARED_ONE_IN.
+## The same for all viewers, as it follows from the number of the period alone.
+static func is_shared(period: int) -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = hash("both %d" % period)
+	return random.randi() % SHARED_ONE_IN == 0
 
 
 func _init() -> void:
