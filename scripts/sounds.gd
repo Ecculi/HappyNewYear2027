@@ -5,6 +5,7 @@ extends Node
 const LAUNCH := preload("res://audio/launch.wav")
 const BOOMS: Array[AudioStream] = [preload("res://audio/boom1.wav"), preload("res://audio/boom2.wav")]
 const CRACKLE := preload("res://audio/crackle.wav")
+const BELLS := preload("res://audio/bells.wav")
 const HIT := preload("res://audio/hit.wav")
 
 var muted := false:
@@ -15,12 +16,15 @@ var muted := false:
 # Browsers keep audio suspended until the first click, tap or key press.
 var _unlocked := not OS.has_feature("web")
 var _players: Array[AudioStreamPlayer] = []
+var _bells := AudioStreamPlayer.new()
 var _next := 0
 var _last_crackle := -10.0
 var _last_hit := -10.0
 
 
 func _ready() -> void:
+	_bells.stream = BELLS
+	add_child(_bells)
 	for i in 14:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
@@ -53,6 +57,17 @@ func hit() -> void:
 	if time - _last_hit > 0.35:
 		_last_hit = time
 		_play(HIT, -20.0, randf_range(0.85, 1.25))
+
+
+## Call every frame; the bells loop for as long as the loudness is above zero.
+func set_bells(loudness: float) -> void:
+	if loudness <= 0.0 or not _unlocked:
+		if _bells.playing:
+			_bells.stop()
+		return
+	_bells.volume_db = -17.0 + linear_to_db(maxf(loudness, 0.01))
+	if not _bells.playing:
+		_bells.play()
 
 
 func _play(stream: AudioStream, volume: float, pitch: float) -> void:

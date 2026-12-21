@@ -10,11 +10,11 @@ signal shell_burst(strength: float, distance: float)
 signal stars_crackled
 signal text_hit
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6000
@@ -31,6 +31,7 @@ const PALETTE: Array[Color] = [
 const GOLD := Color(1.0, 0.62, 0.22)
 
 var running := false
+var santa := Santa.new()
 var now := 0.0
 
 var _multimesh := MultiMesh.new()
@@ -64,6 +65,7 @@ var _crackles: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
 var _next_launch := 0.0
 var _launch_count := 0
+var _next_heart := 0
 var _last_click := -1.0
 
 
@@ -101,6 +103,8 @@ func _ready() -> void:
 	# Order matters: the text covers what is behind it, not what is in front.
 	add_child(_sky)
 	_add_star_layer(_back_material, -1.0)
+	add_child(santa)
+	santa.dust_dropped.connect(_drop_dust)
 	add_child(_text)
 	_add_star_layer(_front_material, 1.0)
 
@@ -116,15 +120,18 @@ func start(message: String) -> void:
 	_crackles.clear()
 	_lights.clear()
 	_launch_count = 0
+	_next_heart = randi_range(4, 6)
 	_next_launch = now + 0.6
 	running = true
 	_text.visible = true
 	_layout()
+	santa.reset()
 
 
 func stop() -> void:
 	running = false
 	_text.visible = false
+	santa.stop()
 
 
 ## Characters the font cannot draw (emoji, mostly) would show up as empty boxes.
@@ -147,12 +154,19 @@ func _process(delta: float) -> void:
 	# A background tab must not come back as one giant step.
 	now += minf(delta, 0.05)
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS:
-		_launch(_pick_target())
-		_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
+		if _launch_count >= _next_heart:
+			_next_heart = _launch_count + randi_range(9, 14)
+			_launch(_pick_heart_target(), true)
+			# Leave the sky to the heart for a moment.
+			_next_launch = now + 2.8
+		else:
+			_launch(_pick_target())
+			_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
 	_update_rockets()
 	_update_impacts()
 	_update_crackles()
 	_update_lights()
+	santa.advance(minf(delta, 0.05))
 	_back_material.set_shader_parameter("now", now)
 	_front_material.set_shader_parameter("now", now)
 
@@ -177,7 +191,16 @@ func _pick_target() -> Vector3:
 			randf_range(-480.0, -200.0))
 
 
-func _launch(target: Vector3) -> void:
+## Hearts open behind the text, near enough to the middle to stay on screen.
+func _pick_heart_target() -> Vector3:
+	var half := _view / _scale * 0.5
+	return Vector3(
+			randf_range(-1.0, 1.0) * maxf(half.x - 330.0, 0.0) * 0.7,
+			randf_range(-half.y * 0.35, 0.0),
+			randf_range(-320.0, -220.0))
+
+
+func _launch(target: Vector3, heart := false) -> void:
 	var duration := randf_range(1.7, 2.3)
 	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
 	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
@@ -193,16 +216,30 @@ func _launch(target: Vector3) -> void:
 		var spark_velocity := Ballistics.velocity(v, k, g, t) * 0.12 + _random_direction() * randf_range(10.0, 45.0)
 		_spawn(Kind.EMBER, Ballistics.position(from, v, k, g, t), spark_velocity,
 				now + t, randf_range(0.25, 0.7), GOLD * randf_range(0.4, 0.8), randf_range(0.9, 1.5))
-	_rockets.append({time = now + duration, position = target})
+	_rockets.append({time = now + duration, position = target, heart = heart})
 	rocket_launched.emit()
+
+
+## Stardust left behind by the sleigh, just behind the text plane.
+func _drop_dust(at: Vector2, flight_velocity: Vector2) -> void:
+	var z := -20.0
+	var zoom := _scale * _perspective(z)
+	var world := (at - _view * 0.5) / zoom
+	var drift := flight_velocity / zoom * 0.25 + Vector2(randf_range(-12.0, 12.0), randf_range(-14.0, 8.0))
+	_spawn(Kind.DUST, Vector3(world.x, world.y, z), Vector3(drift.x, drift.y, 0.0), now,
+			randf_range(0.8, 2.4), GOLD.lerp(Color.WHITE, randf_range(0.0, 0.7)) * 0.9, randf_range(0.6, 1.2))
 
 
 func _update_rockets() -> void:
 	for i in range(_rockets.size() - 1, -1, -1):
 		if now >= _rockets[i].time:
 			var target: Vector3 = _rockets[i].position
+			var heart: bool = _rockets[i].heart
 			_rockets.remove_at(i)
-			_burst(target)
+			if heart:
+				_burst_heart(target)
+			else:
+				_burst(target)
 
 
 # --- Bursts --------------------------------------------------------------------
@@ -245,23 +282,50 @@ func _burst(at: Vector3) -> void:
 			var star_speed := speed * randf_range(0.93, 1.05) * (0.6 if inner else 1.0)
 			_star(kind, at, _sphere_direction(i, count) * star_speed, life, second if inner else color)
 
-	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, 26.0 if in_front else 46.0)
-	_lights.append({
-		time = now, position = at, color = color.lerp(second, 0.35),
-		power = 0.55 if in_front else 1.0, decay = life * 0.5,
-	})
-	if _lights.size() > MAX_LIGHTS:
-		_lights.pop_front()
+	_flash(at, color, color.lerp(second, 0.35), life * 0.5)
 	shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
 
 
-func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color) -> void:
+## Every star has the same drag, so a flat heart of start velocities keeps its
+## shape as it grows and falls.
+func _burst_heart(at: Vector3) -> void:
+	var outline := Curve2D.new()
+	for i in 121:
+		var a := TAU * i / 120.0
+		outline.add_point(Vector2(
+				16.0 * pow(sin(a), 3.0),
+				-(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) - 2.5) / 16.0)
+	var color: Color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
+	var speed := randf_range(300.0, 350.0) * DRAG[Kind.PEONY]
+	var tilt := randf_range(-0.2, 0.2)
+	for ring: Vector2 in [Vector2(1.0, 100.0), Vector2(0.62, 60.0)]:
+		for i in int(ring.y):
+			# Sampling by length spaces the stars evenly along the outline.
+			var point := outline.sample_baked(outline.get_baked_length() * i / ring.y).rotated(tilt)
+			var v := point * speed * ring.x * randf_range(0.985, 1.015)
+			_star(Kind.PEONY, at, Vector3(v.x, v.y, 0.0), 2.8, color, 1.5)
+	_flash(at, color, color, 1.2)
+	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+
+
+func _flash(at: Vector3, color: Color, light: Color, decay: float) -> void:
+	var in_front := at.z > 0.0
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, 26.0 if in_front else 46.0)
+	_lights.append({
+		time = now, position = at, color = light,
+		power = 0.55 if in_front else 1.0, decay = decay,
+	})
+	if _lights.size() > MAX_LIGHTS:
+		_lights.pop_front()
+
+
+func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> void:
 	# Turn most stars of a front shell towards the text. Mirroring z keeps the
 	# burst round on screen but gives plenty of collisions.
 	if at.z > 0.0 and v.z > 0.0 and randf() < 0.7:
 		v.z = -v.z
 	life *= randf_range(0.82, 1.12)
-	var index := _spawn(kind, at, v, now, life, color, randf_range(2.6, 3.5))
+	var index := _spawn(kind, at, v, now, life, color, randf_range(2.6, 3.5) * size)
 	var crossing := Ballistics.plane_crossing_time(at.z, v.z, DRAG[kind])
 	if crossing < life * 0.95:
 		_impacts.append({time = now + crossing, index = index, birth = now, age = crossing})
@@ -365,6 +429,7 @@ func _update_lights() -> void:
 		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)
+	santa.set_lights(positions, colors)
 	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
 
 
@@ -461,6 +526,7 @@ func _layout() -> void:
 	if not _message.is_empty():
 		_text.fit(_message, _view)
 		_mask_text.fit(_message, _view)
+		santa.layout(_view, _text.bounds.position.y)
 		_update_mask()
 
 

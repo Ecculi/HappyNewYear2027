@@ -39,6 +39,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_sounds.set_bells(_fireworks.santa.loudness)
 	if _bar.visible:
 		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0

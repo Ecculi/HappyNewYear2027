@@ -5,6 +5,8 @@ ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pa
 osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
+- Harvakseltaan nousee raketti, joka räjähtää sydämeksi.
+- Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
 - **Kopioi linkki** antaa osoitteen, joka avaa saman tervehdyksen suoraan.
   Teksti on vain koodattu linkkiin, ei salattu.
 - **Ctrl+Enter** aloittaa, **Esc** palaa tekstin syöttöön.
@@ -23,6 +25,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
+| `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |

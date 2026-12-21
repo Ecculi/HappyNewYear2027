@@ -9,9 +9,9 @@ RATE = 32000
 OUT = Path(__file__).resolve().parent.parent / "audio"
 
 
-def save(name, samples, peak=0.9):
+def save(name, samples, peak=0.9, loop=False):
     top = max(abs(s) for s in samples)
-    fade = min(len(samples), 800)
+    fade = 0 if loop else min(len(samples), 800)
     for i in range(fade):
         samples[-1 - i] *= i / fade
     data = b"".join(struct.pack("<h", int(s / top * peak * 32767)) for s in samples)
@@ -63,6 +63,24 @@ def clicks(seconds, count, decay, spread):
     return out
 
 
+def bells(seconds=2.0, hits=8):
+    """Sleigh bells; tails wrap around so that the clip loops without a seam."""
+    n = int(RATE * seconds)
+    out = [0.0] * n
+    for hit in range(hits):
+        accent = 1.0 if hit % 2 == 0 else 0.55
+        for _ in range(9):
+            start = int(n * hit / hits + RATE * random.uniform(0, 0.03))
+            pitch = random.uniform(2600, 5200)
+            level = accent * random.uniform(0.4, 1.0)
+            for j in range(int(RATE * 0.35)):
+                t = j / RATE
+                out[(start + j) % n] += level * (
+                    math.sin(2 * math.pi * pitch * t) * math.exp(-t * 17)
+                    + 0.5 * math.sin(2 * math.pi * pitch * 1.52 * t) * math.exp(-t * 26))
+    return out
+
+
 random.seed(2027)
 OUT.mkdir(exist_ok=True)
 save("boom1.wav", boom(2.0, 42, 2.4))
@@ -70,3 +88,4 @@ save("boom2.wav", boom(2.3, 34, 1.9))
 save("launch.wav", launch())
 save("crackle.wav", clicks(1.3, 85, 420, 1.0))
 save("hit.wav", clicks(0.6, 28, 900, 1.8))
+save("bells.wav", bells(), loop=True)

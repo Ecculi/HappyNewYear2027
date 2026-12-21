@@ -11,9 +11,10 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 9;
+const int KINDS = 10;
 const int CRACKLE = 3;
 const int FLASH = 7;
+const int DUST = 9;
 
 uniform float now;
 uniform vec2 center;
@@ -76,8 +77,8 @@ void vertex() {
 			glow = (1.0 - f) * (1.0 - f);
 		} else {
 			// Burning stars flicker, more so as they die out.
-			float flicker = sin(now * (38.0 + 25.0 * seed) + seed * 90.0);
-			glow *= 1.0 + flicker * mix(0.06, kind == CRACKLE ? 0.75 : 0.35, f);
+			float flicker = sin(now * (38.0 + 25.0 * seed) * (kind == DUST ? 0.3 : 1.0) + seed * 90.0);
+			glow *= 1.0 + flicker * (kind == DUST ? 0.8 : mix(0.06, kind == CRACKLE ? 0.75 : 0.35, f));
 		}
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
 		v_color = COLOR.rgb * glow;
