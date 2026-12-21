@@ -11,6 +11,9 @@ uniform float view_scale = 1.0;
 uniform float now;
 uniform vec4 light_pos[LIGHTS]; // xy screen position, z radius
 uniform vec4 light_color[LIGHTS];
+// Smoke comes from a texture: noise computed from a hash showed seams on phones,
+// whose GPUs round differently at the borders of the noise cells.
+uniform sampler2D noise_map : repeat_enable, filter_linear;
 uniform sampler2D aurora : filter_linear, repeat_disable;
 uniform bool aurora_on = false;
 
@@ -18,14 +21,6 @@ float hash(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
-}
-
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-			mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
 void fragment() {
@@ -36,8 +31,9 @@ void fragment() {
 		float a = 1.0 / (1.0 + dot(d, d) * 3.0);
 		light += light_color[i].rgb * a * a;
 	}
-	vec2 q = p / view_scale * 0.005 + vec2(now * 0.03, 0.0);
-	float smoke = noise(q) * 0.55 + noise(q * 2.1 + 7.0) * 0.3 + noise(q * 4.3 + 3.0) * 0.15;
+	vec2 q = p / view_scale * 0.0006 + vec2(now * 0.0036, 0.0);
+	float smoke = texture(noise_map, q).x * 0.64 + texture(noise_map, q * 2.1 + 0.37).y * 0.27
+			+ texture(noise_map, q * 4.3 + 0.71).z * 0.09;
 	vec3 c = light * (0.45 + 0.9 * smoke);
 	if (aurora_on) {
 		// Nine soft taps remove the per-pixel jitter of the march.

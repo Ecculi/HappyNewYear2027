@@ -9,6 +9,9 @@ const FADE_IN := 25.0
 const FADE_OUT := 20.0
 const MAX_WIDTH := 480.0
 
+## Four independent smooth noises in one tiling texture; the sky's smoke uses it too.
+var noise_map := _build_noise()
+
 var _material := ShaderMaterial.new()
 var _canvas := ColorRect.new()
 var _display := -1
@@ -20,7 +23,7 @@ var _pace := 1.0
 func _ready() -> void:
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_material.shader = preload("res://shaders/aurora.gdshader")
-	_material.set_shader_parameter("noise_map", _build_noise())
+	_material.set_shader_parameter("noise_map", noise_map)
 	_canvas.material = _material
 	add_child(_canvas)
 
@@ -79,8 +82,7 @@ func _choose_look(display: int) -> void:
 		_material.set_shader_parameter(parameter, Vector3(color.r, color.g, color.b))
 
 
-## Four independent smooth noises in one tiling texture.
-func _build_noise() -> ImageTexture:
+static func _build_noise() -> ImageTexture:
 	const SIZE := 256
 	var channels: Array[PackedByteArray] = []
 	for i in 4:

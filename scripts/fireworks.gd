@@ -116,6 +116,7 @@ func _ready() -> void:
 	add_child(_mask_viewport)
 	add_child(_aurora)
 	_sky_material.set_shader_parameter("aurora", _aurora.get_texture())
+	_sky_material.set_shader_parameter("noise_map", _aurora.noise_map)
 
 	# Order matters: the text covers what is behind it, not what is in front.
 	add_child(_sky)
