@@ -6,6 +6,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi.
 
 - Aloitusnäytön kieli vaihtuu lipusta: suomi, ruotsi, englanti, puola, viro, norja,
   tanska, saksa, ranska, espanja tai ukraina.
+- Tekstissä voi käyttää emojeja. Ne piirretään mustina viivakuvina, joiden läpi
+  ilotulitus näkyy.
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
 - **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
   ja räjähtää siellä.

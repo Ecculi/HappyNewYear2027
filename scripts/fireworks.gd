@@ -43,6 +43,7 @@ const PALETTE: Array[Color] = [
 	Color(0.25, 1.0, 0.32), Color(0.12, 0.85, 1.0), Color(0.25, 0.4, 1.0),
 	Color(0.72, 0.28, 1.0), Color(1.0, 0.25, 0.65), Color(0.95, 0.95, 1.0),
 ]
+const EMOJI: Font = preload("res://fonts/noto_emoji_bold.woff2")
 const GOLD := Color(1.0, 0.62, 0.22)
 # How many of the ordinary rockets carry a special shell.
 const SPECIAL_SHARE := 0.55
@@ -124,6 +125,19 @@ func _ready() -> void:
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
 	font.variation_embolden = 0.9
+	# Line drawings instead of colour emoji: the bursts shine through their faces.
+	# The variation keeps these glyphs apart from those of the text field.
+	var emoji := FontVariation.new()
+	emoji.base_font = EMOJI
+	emoji.variation_embolden = 0.2
+	var fallbacks: Array[Font] = [emoji]
+	fallbacks.append_array(ThemeDB.fallback_font.fallbacks)
+	font.fallbacks = fallbacks
+	# Browsers have no system fonts to offer, so do not use them elsewhere either.
+	for file: FontFile in [ThemeDB.fallback_font] + ThemeDB.fallback_font.fallbacks:
+		file.allow_system_fallback = false
+	if EMOJI not in ThemeDB.fallback_font.fallbacks:
+		ThemeDB.fallback_font.fallbacks = ThemeDB.fallback_font.fallbacks + [EMOJI] as Array[Font]
 	_text.font = font
 	_mask_text.font = font
 	_mask_text.color = Color.WHITE
@@ -182,7 +196,7 @@ func is_aurora_showing() -> bool:
 	return _aurora.is_showing()
 
 
-## Characters the font cannot draw (emoji, mostly) would show up as empty boxes.
+## Characters that no font can draw would show up as empty boxes.
 func supports(character: String) -> bool:
 	return character == "\n" or ThemeDB.fallback_font.has_char(character.unicode_at(0))
 
@@ -936,8 +950,11 @@ func _layout() -> void:
 		star_material.set_shader_parameter("view_scale", _scale)
 	if not _message.is_empty():
 		# Otherwise the letters of every size the window has had stay in memory.
+		# Fonts shared with the buttons and the text field are left alone.
+		var shared := ThemeDB.fallback_font.get_rids()
 		for rid in _text.font.get_rids():
-			TextServerManager.get_primary_interface().font_clear_size_cache(rid)
+			if rid not in shared:
+				TextServerManager.get_primary_interface().font_clear_size_cache(rid)
 		_text.fit(_message, _view)
 		_mask_text.fit(_message, _view)
 		santa.layout(_view, _text.bounds.position.y)

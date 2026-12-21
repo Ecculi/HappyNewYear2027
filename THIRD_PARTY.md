@@ -7,6 +7,7 @@ page also contains the following:
 | --- | --- | --- |
 | [Godot Engine](https://godotengine.org) | MIT | 2014-present Godot Engine contributors; 2007-2014 Juan Linietsky, Ariel Manzur |
 | Open Sans, the default font of Godot | OFL-1.1 | 2020 The Open Sans Project Authors |
+| [Noto Emoji](https://github.com/googlefonts/noto-emoji), fixed to one weight | [OFL-1.1](fonts/OFL.txt) | 2013 Google LLC |
 | Libraries built into Godot | various | listed in the file below |
 
 The full license texts, for exactly the Godot version in use, are published with the page:

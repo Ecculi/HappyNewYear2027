@@ -27,7 +27,7 @@ func _init() -> void:
 	var aim := Ballistics.velocity_to_reach(p0, target, 0.5, 300, 2.0)
 	_check("rocket aim", Ballistics.position(p0, aim, 0.5, 300, 2.0).distance_to(target) < 0.05)
 
-	for message: String in ["Hyvää uutta vuotta!\nÄiti & Isä", "a", "ab", "abc", "?>~ÿ"]:
+	for message: String in ["Hyvää uutta vuotta!\nÄiti & Isä", "a", "ab", "abc", "😀 👨‍👩‍👧 🇫🇮 ❤️", "?>~ÿ"]:
 		var code := ShareLink.encode(message)
 		_check("share link " + code, ShareLink.decode(code) == message)
 	_check("rejects junk", ShareLink.decode("');alert(1)//") == "")
