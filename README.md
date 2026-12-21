@@ -37,8 +37,9 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 
 ## Testaus
 
-Lisää osoitteeseen `?debug`, niin yläreunaan tulevat napit, joista yksi laukaisee ja
-piilottaa revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin
+Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
+tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
+revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin
 raketit, kierreraketit ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 

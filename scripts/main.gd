@@ -15,6 +15,7 @@ const MIN_DRAG := 0.06
 var _message := ""
 var _greeting := ""
 var _bar_timer := 0.0
+var _debug := false
 var _pressing := false
 var _press_position := Vector2.ZERO
 var _press_time := 0
@@ -57,16 +58,17 @@ func _ready() -> void:
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
 	_mute.pressed.connect(_on_mute)
-	_aurora.visible = _is_debug()
+	_debug = _is_debug()
+	_aurora.visible = _debug
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
-	_hour.visible = _aurora.visible
+	_hour.visible = _debug
 	_hour.pressed.connect(_fireworks.preview_hour)
-	_salvo.visible = _aurora.visible
+	_salvo.visible = _debug
 	_salvo.pressed.connect(_fireworks.preview_salvo)
-	_corkscrew.visible = _aurora.visible
+	_corkscrew.visible = _debug
 	_corkscrew.pressed.connect(_fireworks.preview_corkscrew)
-	_santa.visible = _aurora.visible
-	_snow.visible = _aurora.visible
+	_santa.visible = _debug
+	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)
 	_santa.pressed.connect(_fireworks.preview_santa)
 	%New.pressed.connect(_show_prompt)
@@ -211,7 +213,9 @@ func _begin(message: String) -> void:
 		ShareLink.write_to_page(message)
 	_edit.release_focus()
 	_prompt.hide()
-	_bar.show()
+	# A visitor sees nothing but the show: the address is the link, and reloading
+	# the page asks for a new text.
+	_bar.visible = _debug
 	_bar.modulate.a = 1.0
 	_bar_timer = BAR_VISIBLE_SECONDS
 	_fireworks.start(message)
@@ -246,7 +250,7 @@ func _clean(raw: String) -> String:
 	return result.strip_edges()
 
 
-## Test buttons show in the editor, and on the web with ?debug in the address.
+## The buttons show in the editor, and on the web with ?debug in the address.
 func _is_debug() -> bool:
 	if OS.has_feature("web"):
 		# Read as text: a JavaScript boolean does not arrive as a GDScript bool.
