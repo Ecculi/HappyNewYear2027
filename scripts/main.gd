@@ -64,6 +64,7 @@ func _ready() -> void:
 	_fireworks.wheel_lit.connect(_sounds.wheel)
 	_fireworks.rocket_fizzled.connect(_sounds.fizzle)
 	_fireworks.candle_popped.connect(_sounds.candle)
+	_fireworks.screen_struck.connect(_sounds.knock)
 	_add_flags()
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
@@ -98,7 +99,7 @@ func _ready() -> void:
 	_smile.visible = _debug
 	_smile.pressed.connect(_fireworks.preview_smile)
 	# In the order of Showpieces.Piece.
-	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud, %Fire, %Flares, %Candles]
+	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud, %Fire, %Flares, %Candles, %Screen]
 	for i in pieces.size():
 		pieces[i].visible = _debug
 		pieces[i].pressed.connect(_fireworks.preview_showpiece.bind(i))

@@ -2,9 +2,10 @@ class_name Showpieces
 extends RefCounted
 ## Rare rockets that get the sky to themselves for a moment: a waterfall of sparks
 ## from the letters, a battery on the ground, figures, a spinning sun, a dud, a rocket
-## that sets the text on fire, flares on parachutes and Roman candles.
+## that sets the text on fire, flares on parachutes, Roman candles and a rocket that
+## knocks against the screen.
 
-enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD, FIRE, FLARES, CANDLES }
+enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD, FIRE, FLARES, CANDLES, SCREEN }
 
 ## `first` and `every` are counted in ordinary rockets, `pause` is the time until the
 ## next one, and `room` the time that must be left before the sky falls silent.
@@ -15,9 +16,10 @@ const PLAN: Array[Dictionary] = [
 	{first = Vector2i(18, 24), every = Vector2i(22, 30), pause = 5.0, room = 5.0},
 	# Minutes apart, so that hardly anyone knows to expect it.
 	{first = Vector2i(30, 200), every = Vector2i(120, 260), pause = 6.5, room = 4.0},
-	{first = Vector2i(4, 16), every = Vector2i(45, 65), pause = 6.0, room = 9.0},
+	{first = Vector2i(4, 16), every = Vector2i(45, 65), pause = 6.0, room = 20.0},
 	{first = Vector2i(22, 28), every = Vector2i(24, 32), pause = 8.0, room = 14.0},
 	{first = Vector2i(3, 8), every = Vector2i(20, 28), pause = 6.5, room = 9.0},
+	{first = Vector2i(8, 13), every = Vector2i(26, 36), pause = 5.0, room = 5.0},
 ]
 const SILVER := Color(0.86, 0.92, 1.0)
 
@@ -60,11 +62,12 @@ func reset() -> void:
 		_due[i] = randi_range(PLAN[i].first.x, PLAN[i].first.y)
 
 
-## The pieces that may open a show. A dud would only look like a fault there.
+## The pieces that may open a show. A dud would only look like a fault there, and the
+## knock on the screen is a better surprise once the show is on.
 func openings() -> Array[Piece]:
 	var result: Array[Piece] = []
 	for piece: Piece in Piece.values():
-		if piece != Piece.DUD and (piece != Piece.FIRE or not _show._message.is_empty()):
+		if piece not in [Piece.DUD, Piece.SCREEN] and (piece != Piece.FIRE or not _show._message.is_empty()):
 			result.append(piece)
 	return result
 
@@ -110,6 +113,8 @@ func launch(piece: Piece) -> float:
 			_light_candles()
 		Piece.FIRE:
 			_launch_fire()
+		Piece.SCREEN:
+			_show._screen_rocket.launch()
 	return PLAN[piece].pause
 
 
@@ -221,7 +226,7 @@ func _launch_fire() -> void:
 func _light_text(at: Vector3) -> void:
 	_show._text_fire.ignite(_show.now)
 	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD, 0.8, 0.5)
-	for delay: float in [1.2, 3.0, 5.0]:
+	for delay: float in [1.2, 3.0, 5.0, 8.0, 11.0]:
 		_show._later(delay, _glow.bind(Vector3(0.0, 0.0, -150.0), Fireworks.GOLD * 0.6))
 	_show.text_lit.emit()
 

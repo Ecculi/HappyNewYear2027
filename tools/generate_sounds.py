@@ -158,7 +158,7 @@ def fizzle(seconds=0.9):
     return out
 
 
-def fire(seconds=9.5):
+def fire(seconds=21.0):
     """A fuse that hisses around the letters, then a crackling fire that dies down."""
     out, a, b, low, snap = [], 0.0, 0.0, 0.0, 0.0
     for i in range(int(RATE * seconds)):
@@ -167,8 +167,8 @@ def fire(seconds=9.5):
         a += 0.55 * (noise - a)
         b += 0.12 * (a - b)
         low += 0.02 * (noise - low)
-        fuse = min(t / 0.05, 1.0) * (1 - min(t / 3.6, 1.0)) ** 0.7
-        burning = min(t / 2.0, 1.0) * min((seconds - t) / 3.5, 1.0) ** 1.5
+        fuse = min(t / 0.05, 1.0) * (1 - min(t / 14.0, 1.0)) ** 0.7
+        burning = min(t / 2.0, 1.0) * min((seconds - t) / 7.0, 1.0) ** 1.5
         if random.random() < 0.0007 * burning:
             snap = random.uniform(0.6, 2.5)
         snap *= 0.988
@@ -187,6 +187,20 @@ def pop(seconds=0.5):
         b += 0.05 * (a - b)
         thump = math.sin(phase) * min(t / 0.002, 1.0) * math.exp(-t * 26)
         out.append(thump + (a - b) * 0.9 * min(t / 0.01, 1.0) * math.exp(-t * 11))
+    return out
+
+
+def knock(seconds=0.9):
+    """A cardboard rocket hits a window: a hard tap, a dull thump and the pane ringing."""
+    out, a, phase = [], 0.0, 0.0
+    pane = [(410, 0.5, 13), (873, 0.4, 17), (1490, 0.28, 22), (2380, 0.2, 30), (3710, 0.12, 42)]
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        attack = min(t / 0.001, 1.0)
+        a += 0.5 * (random.uniform(-1, 1) - a)
+        phase += 2 * math.pi * (85 + 110 * math.exp(-t * 40)) / RATE
+        ring = sum(level * math.sin(2 * math.pi * f * t) * math.exp(-t * decay) for f, level, decay in pane)
+        out.append(attack * (1.3 * math.sin(phase) * math.exp(-t * 15) + 0.6 * ring + 1.2 * a * math.exp(-t * 130)))
     return out
 
 
@@ -221,3 +235,4 @@ save("wheel.wav", wheel())
 save("fizzle.wav", fizzle())
 save("fire.wav", fire())
 save("pop.wav", pop())
+save("knock.wav", knock())

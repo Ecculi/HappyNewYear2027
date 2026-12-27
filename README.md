@@ -27,6 +27,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   kynttilät heittävät ruudun alareunasta värillisiä palloja, jotka kimpoilevat kirjaimista.
 - Hyvin harvoin nousee suutari: se vain pihahtaa ja putoaa, mutta räjähtää sekunnin päästä
   jättimäisenä.
+- Joskus raketti lentää suoraan katsojaa kohti, kolahtaa näytön lasiin ja kimpoaa pyörien
+  takaisin taivaalle, missä se räjähtää. Lasiin jää hetkeksi nokea ja säröjä.
 - Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
@@ -84,7 +86,7 @@ tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukais
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
 ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
-roomalaiset kynttilät, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
+roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
@@ -102,6 +104,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
+| `scripts/screen_rocket.gd` | Näyttöön osuva ja siitä kimpoava raketti |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
 | `scripts/barrage.gd` | Vuodenvaihteen päättävä minuutin rakettitykitys |

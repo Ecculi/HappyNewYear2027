@@ -1,15 +1,20 @@
 class_name TextFire
 extends MeshInstance2D
 ## The message catches fire: sparks run around every letter like along a fuse, and the
-## outlines burn golden for a while before they go out.
+## outlines burn golden for a while before they go out. The fuse is slow: in a long text
+## the first letters have gone out before it reaches the end of the last ones.
 ##
 ## The outlines are traced from the collision mask once per text, a few letters per
 ## frame. The mesh built from them knows when the fire reaches each of its points, so
 ## while it burns only the time changes.
 
-## How long the fire takes to spread to the farthest letter, and around the longest outline.
-const SPREAD_SECONDS := 1.8
-const FUSE_SECONDS := 1.7
+## How long the fire takes at most to spread to the farthest letter, and around the longest
+## and the shortest outline.
+const SPREAD_SECONDS := 10.0
+const FUSE_SECONDS := 4.0
+const SHORT_FUSE_SECONDS := 1.0
+## In a short text the fire spreads over the width of a font size in this time.
+const LETTER_SECONDS := 2.0
 ## How long a point burns, and how long it glows after that.
 const BURN_SECONDS := 6.5
 const GLOW_SECONDS := 2.5
@@ -151,7 +156,8 @@ static func resample(line: PackedVector2Array, step: float) -> PackedVector2Arra
 func _build(loops: Array[PackedVector2Array], size: Vector2i, pixel: float, origin: Vector2, letter: float) -> void:
 	var unit := pixel / _show._scale
 	var longest := 0.0
-	var farthest := 1.0
+	var closest := INF
+	var farthest := 0.0
 	for loop in loops:
 		var nearest := 0
 		for i in loop.size():
@@ -163,12 +169,15 @@ func _build(loops: Array[PackedVector2Array], size: Vector2i, pixel: float, orig
 		var distance := turned[0].distance_to(origin)
 		_outlines.append({points = turned, delay = distance, half = turned.size() * 0.5, speed = 0.0})
 		longest = maxf(longest, turned.size() * 0.5)
+		closest = minf(closest, distance)
 		farthest = maxf(farthest, distance)
 	# Points per second. Short outlines close sooner, but not in a blink.
 	_spread = 0.0
+	var reach := maxf(farthest - closest, 0.001)
+	var spread_seconds := minf(SPREAD_SECONDS, reach * _show._scale / letter * LETTER_SECONDS)
 	for outline in _outlines:
-		outline.delay *= SPREAD_SECONDS / farthest
-		outline.speed = outline.half / lerpf(0.5, FUSE_SECONDS, outline.half / longest)
+		outline.delay = (outline.delay - closest) / reach * spread_seconds
+		outline.speed = outline.half / lerpf(SHORT_FUSE_SECONDS, FUSE_SECONDS, outline.half / longest)
 		_spread = maxf(_spread, outline.delay + outline.half / outline.speed)
 
 	var scale_px := _show._scale
@@ -257,7 +266,8 @@ func _throw_sparks(delta: float, elapsed: float) -> void:
 			var outline: Dictionary = _outlines.pick_random()
 			var points: PackedVector2Array = outline.points
 			var index := randi() % points.size()
-			if outline.delay + minf(index, points.size() - index) / outline.speed < elapsed:
+			var age: float = elapsed - outline.delay - minf(index, points.size() - index) / outline.speed
+			if age > 0.0 and age < BURN_SECONDS - 1.5:
 				_spark(points[index], Vector2(randf_range(-35.0, 35.0), randf_range(-190.0, -70.0)), randf_range(0.5, 1.1))
 
 

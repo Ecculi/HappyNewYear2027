@@ -17,6 +17,7 @@ signal wheel_lit(distance: float)
 signal rocket_fizzled
 signal giant_burst
 signal candle_popped
+signal screen_struck
 
 enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
@@ -112,6 +113,7 @@ var _shells := Shells.new(self)
 var _gifts := Gifts.new(self)
 var _fortunes := Fortunes.new(self)
 var _year_rockets := YearRockets.new(self)
+var _screen_rocket := ScreenRocket.new(self)
 
 var _message := ""
 var _view := Vector2(1280, 720)
@@ -223,6 +225,7 @@ func _ready() -> void:
 	add_child(_snow.back)
 	santa.dust_dropped.connect(_drop_dust)
 	_gifts.material = santa.light_material()
+	add_child(_screen_rocket.back)
 	add_child(_text)
 	add_child(_snow_cover)
 	add_child(_text_fire)
@@ -230,7 +233,9 @@ func _ready() -> void:
 	add_child(_fortunes)
 	_fortunes.material = santa.light_material()
 	_add_star_layer(_front_material, 1.0)
+	add_child(_screen_rocket)
 	add_child(_snow.front)
+	add_child(_screen_rocket.glass)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -249,6 +254,7 @@ func start(message: String) -> void:
 	_volleys.clear()
 	_gifts.clear()
 	_fortunes.clear()
+	_screen_rocket.clear()
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
@@ -297,6 +303,7 @@ func stop() -> void:
 	_snow_cover.clear()
 	_gifts.clear()
 	_fortunes.clear()
+	_screen_rocket.clear()
 	santa.stop()
 
 
@@ -478,6 +485,7 @@ func _process(delta: float) -> void:
 	_update_rockets()
 	_gifts.advance()
 	_fortunes.advance()
+	_screen_rocket.advance(minf(delta, 0.05))
 	_update_impacts()
 	_update_crackles()
 	_update_color_changes()

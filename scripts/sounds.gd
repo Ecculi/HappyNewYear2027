@@ -21,6 +21,7 @@ const WHEEL := preload("res://audio/wheel.wav")
 const FIRE := preload("res://audio/fire.wav")
 const FIZZLE := preload("res://audio/fizzle.wav")
 const POP := preload("res://audio/pop.wav")
+const KNOCK := preload("res://audio/knock.wav")
 
 var muted := false:
 	set(value):
@@ -121,6 +122,11 @@ func fizzle() -> void:
 ## A ball leaves the tube of a Roman candle.
 func candle() -> void:
 	_play(POP, -17.0, randf_range(0.88, 1.14))
+
+
+## A rocket knocks against the glass of the screen.
+func knock() -> void:
+	_play(KNOCK, -7.0, randf_range(0.94, 1.06))
 
 
 func crackle() -> void:

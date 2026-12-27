@@ -172,6 +172,7 @@ func _init() -> void:
 		# -1 is an ordinary rocket; the pieces come after the four shapes.
 		_check("openings: %s" % [opened.keys()], opened.size() == (12 if message else 11)
 				and opened.has(-1) and not opened.has(4 + Showpieces.Piece.DUD)
+				and not opened.has(4 + Showpieces.Piece.SCREEN)
 				and opened.has(4 + Showpieces.Piece.FIRE) == not message.is_empty())
 	opener.free()
 
@@ -414,6 +415,19 @@ func _init() -> void:
 			var reach := WorldYear.advance_of(letter) * 50.0
 			_check("letter " + letter, letter == " " or points.size() > 10
 					and Array(points).all(func(p: Vector2) -> bool: return absf(p.x) < reach and absf(p.y) < 51.0))
+
+	# The rocket that knocks on the screen: from far behind the text up to the glass.
+	var knocker := Fireworks.new()
+	knocker._view = Vector2(1280, 720)
+	knocker._scale = 0.72
+	var rocket := knocker._screen_rocket
+	for i in 50:
+		rocket._pick_path()
+		var tip := rocket._hit + rocket._bend.direction_to(rocket._hit) * (ScreenRocket.HALF_LENGTH + ScreenRocket.NOSE)
+		_check("the nose meets the glass: %.0f" % tip.z, absf(tip.z - ScreenRocket.GLASS_Z) < 15.0)
+		_check("the knock is on the screen", Rect2(Vector2.ZERO, knocker._view).has_point(knocker._to_screen(tip)))
+		_check("passes the text once", absf(ScreenRocket.path(rocket._from, rocket._bend, rocket._hit, rocket.crossing_part()).z) < 1.0)
+	knocker.free()
 
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
