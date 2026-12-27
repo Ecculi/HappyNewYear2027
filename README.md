@@ -57,6 +57,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   taivaalta arvotaan uusi tilalle.
 - Lopuksi neljä rakettia nousee peräkkäin, ja kukin räjähtää yhdeksi uuden vuosiluvun
   numeroksi: 2, 0, 2 ja 7. Numeroiden kipinät alkavat heti vajota alas.
+  Ohjelman jälkeen vuosilukuraketit nousevat uudestaan kahden minuutin välein.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin

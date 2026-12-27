@@ -42,6 +42,8 @@ const MASK_SCALE := 0.5
 const MAX_ROCKETS := 12
 # Shells beyond this depth count as distant ones.
 const FAR_Z := -1000.0
+# How many of the ordinary rockets get an extra one far behind them.
+const FAR_EXTRA_SHARE := 0.25
 # The sky falls silent at this second of every minute, until the minute strikes.
 const QUIET_FROM_SECOND := 48.0
 const PAUSE_AFTER_FINALE := 6.0
@@ -137,6 +139,8 @@ var _lights: Array[Dictionary] = []
 var _color_changes: Array[Dictionary] = []
 var _last_turn := Color.BLACK
 var _next_launch := 0.0
+# When the extra rocket in the distance takes off, if one is waiting.
+var _next_far := INF
 var _opening := 0.0
 var _launch_count := 0
 var _next_heart := 0
@@ -259,6 +263,7 @@ func start(message: String) -> void:
 	_world.reset()
 	_opening = now + OPENING_PAUSE
 	_next_launch = _opening
+	_next_far = INF
 	_minute = _current_minute()
 	_midnight.begin(clock.call())
 	running = true
@@ -452,17 +457,24 @@ func _process(delta: float) -> void:
 		else:
 			# The turn of the year has a program of its own.
 			var seconds_left := -1.0 if _midnight.is_active(clock.call()) else QUIET_FROM_SECOND - fposmod(clock.call(), 60.0)
+			# The year rockets need a calm sky too.
+			seconds_left = minf(seconds_left, _midnight.until_repeat(clock.call()))
 			var pause := _world.launch_due(_launch_count, seconds_left)
 			if pause == 0.0:
 				pause = _showpieces.launch_due(_launch_count, seconds_left)
 			if pause == 0.0:
 				_launch(_pick_target())
+				if _launch_count > 1 and randf() < FAR_EXTRA_SHARE:
+					_next_far = now + randf_range(0.2, 0.9)
 				pause = 0.35 if randf() < 0.18 else randf_range(1.1, 2.3)
 			_next_launch = now + pause
 		# Whatever opened the show, it has begun.
 		_launch_count = maxi(_launch_count, 1)
 		# Busier around the turn of the year.
 		_next_launch = now + (_next_launch - now) * pace
+	if running and now >= _next_far:
+		_next_far = INF
+		_launch_far()
 	_update_rockets()
 	_gifts.advance()
 	_fortunes.advance()
@@ -833,12 +845,7 @@ func _pick_target() -> Vector3:
 	if _launch_count == 1:
 		return Vector3(0.0, -40.0, -300.0)
 	if randf() < 0.3:
-		# Far away: picked in screen space, because the view is wider out there.
-		var z := randf_range(-3200.0, -1400.0)
-		return Vector3(
-				randf_range(-half.x, half.x) * 0.92 / _perspective(z),
-				randf_range(-half.y * 0.7, half.y * 0.35) / _perspective(z),
-				z)
+		return _pick_far_target()
 	if _launch_count % 2 == 0:
 		return Vector3(
 				randf_range(-text_half.x, text_half.x) * 0.9,
@@ -848,6 +855,22 @@ func _pick_target() -> Vector3:
 			randf_range(-half.x, half.x) * 0.85,
 			randf_range(-half.y * 0.75, half.y * 0.2),
 			randf_range(-480.0, -200.0))
+
+
+## Far away: picked in screen space, because the view is wider out there.
+func _pick_far_target() -> Vector3:
+	var half := _view / _scale * 0.5
+	var z := randf_range(-3200.0, -1400.0)
+	return Vector3(
+			randf_range(-half.x, half.x) * 0.92 / _perspective(z),
+			randf_range(-half.y * 0.7, half.y * 0.35) / _perspective(z),
+			z)
+
+
+## An extra rocket in the distance. It does not count as a step of the program.
+func _launch_far() -> void:
+	if _rockets.size() < MAX_ROCKETS and not _is_quiet():
+		_launch(_pick_far_target())
 
 
 ## Hearts and spirals open behind the text, near enough to the middle to stay on screen.

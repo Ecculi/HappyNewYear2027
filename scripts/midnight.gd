@@ -5,7 +5,8 @@ extends RefCounted
 ## gather into the new year, and a finale of a few minutes follows. All the figures sink
 ## as they burn, like the stars of any other shell. The
 ## last minute of it is the barrage. Then the fortunes for the new year float down, and
-## four rockets write the new year once more.
+## four rockets write the new year once more. They come back every other minute from
+## then on.
 ##
 ## Everything follows the local wall clock, so a show that is opened in the middle
 ## joins the others at the right moment.
@@ -18,6 +19,12 @@ const BARRAGE_END := BARRAGE_FROM + Barrage.SECONDS
 const FORTUNES_FROM := BARRAGE_END + Barrage.FINISH_SECONDS
 const YEAR_ROCKETS_FROM := FORTUNES_FROM + Fortunes.SECONDS
 const END := YEAR_ROCKETS_FROM + YearRockets.SECONDS
+# After the program the four rockets rise again at this second of every other minute,
+# between the show of the minute and its quiet end.
+const REPEAT_EVERY := 120.0
+const REPEAT_AT := 35.0
+# The sky calms down this long before them, so that the figures can be read.
+const CALM_SECONDS := 2.5
 const COUNT_FROM := 10
 const HOUR := 3600.0
 # How long the sky calms down after the finale.
@@ -41,6 +48,8 @@ var _year := 0
 var _previewing := false
 var _barrage: Barrage
 var _last := -INF
+# The sky has been calmed for the year rockets that come next.
+var _calmed := false
 # Events of the program: {time, action}, in the order of time.
 var _program: Array[Dictionary] = []
 
@@ -66,6 +75,7 @@ func begin(clock: float) -> void:
 	_strike = start_of(_year) - _show.time_zone
 	_previewing = false
 	_barrage.reset()
+	_calmed = false
 	_last = clock - _strike
 
 
@@ -112,7 +122,35 @@ func advance(clock: float) -> void:
 			event.action.call()
 	if t >= BARRAGE_FROM and t < BARRAGE_END:
 		_barrage.advance(t - BARRAGE_FROM)
+	_repeat_year(t)
 	_last = t
+
+
+## Seconds until the sky must be calm for the next year rockets, INF if none are coming.
+func until_repeat(clock: float) -> float:
+	var t := age(clock)
+	if _previewing or t < END:
+		return INF
+	return _repeat_after(t + CALM_SECONDS) - CALM_SECONDS - t
+
+
+## The time of the first repeat after `t`, but not right after the program.
+static func _repeat_after(t: float) -> float:
+	var from := maxf(t, YEAR_ROCKETS_FROM + REPEAT_EVERY * 0.5)
+	return ceilf((from - REPEAT_AT) / REPEAT_EVERY) * REPEAT_EVERY + REPEAT_AT
+
+
+func _repeat_year(t: float) -> void:
+	if _last < END or t - _last >= MAX_DELAY:
+		_calmed = false
+		return
+	# The opening number of a show is left in peace.
+	if _repeat_after(_last + CALM_SECONDS) <= t + CALM_SECONDS and _show._launch_count > 0:
+		_calmed = true
+		_calm_sky()
+	if _calmed and _repeat_after(_last) <= t:
+		_calmed = false
+		_launch_year()
 
 
 func _build_program() -> void:
@@ -157,11 +195,8 @@ func _build_program() -> void:
 	_at(FORTUNES_FROM, func() -> void:
 		_show._fortunes.launch()
 		_show._next_launch = _show.now)
-	# The sky calms down first, so that the figures can be read.
-	_at(YEAR_ROCKETS_FROM - 2.5, func() -> void: _show._next_launch = _show.now + 2.5 + YearRockets.SECONDS)
-	_at(YEAR_ROCKETS_FROM, func() -> void:
-		_show._year_rockets.launch(_year)
-		_show._next_launch = _show.now + YearRockets.SECONDS)
+	_at(YEAR_ROCKETS_FROM - CALM_SECONDS, _calm_sky)
+	_at(YEAR_ROCKETS_FROM, _launch_year)
 
 
 func _at(time: float, action: Callable) -> void:
@@ -169,6 +204,16 @@ func _at(time: float, action: Callable) -> void:
 
 
 # --- The events ----------------------------------------------------------------
+
+func _calm_sky() -> void:
+	_show._next_launch = _show.now + CALM_SECONDS + YearRockets.SECONDS
+	_show._next_far = INF
+
+
+func _launch_year() -> void:
+	_show._year_rockets.launch(_year)
+	_show._next_launch = _show.now + YearRockets.SECONDS
+
 
 func _comets() -> void:
 	for side: float in [0.0, -1.0, 1.0]:
