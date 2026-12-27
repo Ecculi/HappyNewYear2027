@@ -28,7 +28,7 @@ const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 1
 const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2]
 
 const CAMERA_DISTANCE := 1400.0
-const POOL_SIZE := 6016
+const POOL_SIZE := 10048
 # Slots are handed out in blocks, so that only the used start of the pool is drawn.
 const BLOCK_SIZE := 64
 const BLOCK_COUNT := POOL_SIZE / BLOCK_SIZE
@@ -76,6 +76,9 @@ const SANTA_REACH := 200.0
 const CHARGED_SANTA_REACH := 350.0
 # How many of the ordinary rockets carry a special shell.
 const SPECIAL_SHARE := 0.55
+# How many tickets the ordinary rocket has in the draw for the opening of the show;
+# the other numbers have one each.
+const ORDINARY_OPENINGS := 4
 
 var running := false
 var santa := Santa.new()
@@ -242,6 +245,7 @@ func start(message: String) -> void:
 	_next_corkscrew = randi_range(3, 5)
 	_next_smile = randi_range(12, 16)
 	_showpieces.reset()
+	_pick_opening()
 	_world.reset()
 	_opening = now + OPENING_PAUSE
 	_next_launch = _opening
@@ -251,6 +255,21 @@ func start(message: String) -> void:
 	_text.visible = true
 	_layout()
 	santa.reset()
+
+
+## Any number may open the show: the one that is drawn becomes due at once.
+func _pick_opening() -> void:
+	var openings: Array[Callable] = [
+		func() -> void: _next_heart = 0,
+		func() -> void: _next_swirl = 0,
+		func() -> void: _next_smile = 0,
+		func() -> void: _next_corkscrew = 0,
+	]
+	for piece in _showpieces.openings():
+		openings.append(_showpieces.make_due.bind(piece))
+	var drawn := randi() % (openings.size() + ORDINARY_OPENINGS)
+	if drawn < openings.size():
+		openings[drawn].call()
 
 
 func stop() -> void:
@@ -400,11 +419,7 @@ func _process(delta: float) -> void:
 		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		var pace := _midnight.pace(clock.call())
-		if _launch_count == 0 and not _message.is_empty() and not _midnight.is_active(clock.call()):
-			# The first rocket sets the text on fire, which reveals it.
-			_launch_count = 1
-			_next_launch = now + _showpieces.launch(Showpieces.Piece.FIRE)
-		elif _launch_count >= _next_heart:
+		if _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
 			_launch(_pick_heart_target(), Shape.HEART)
 			# Leave the sky to the heart for a moment.
@@ -431,6 +446,8 @@ func _process(delta: float) -> void:
 				_launch(_pick_target())
 				pause = 0.35 if randf() < 0.18 else randf_range(1.1, 2.3)
 			_next_launch = now + pause
+		# Whatever opened the show, it has begun.
+		_launch_count = maxi(_launch_count, 1)
 		# Busier around the turn of the year.
 		_next_launch = now + (_next_launch - now) * pace
 	_update_rockets()
@@ -518,6 +535,20 @@ func preview_midnight() -> void:
 	if running:
 		_volleys.clear()
 		_midnight.preview(clock.call())
+
+
+## For testing: the barrage that ends the program of the new year, right now.
+func preview_barrage() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.BARRAGE_FROM)
+
+
+## For testing: the last seconds of the barrage and the rainbows after it, right now.
+func preview_rainbows() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.BARRAGE_END - 5.0)
 
 
 ## For testing: the next place where the year changes, right now.

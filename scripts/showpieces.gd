@@ -15,8 +15,7 @@ const PLAN: Array[Dictionary] = [
 	{first = Vector2i(18, 24), every = Vector2i(22, 30), pause = 5.0, room = 5.0},
 	# Minutes apart, so that hardly anyone knows to expect it.
 	{first = Vector2i(30, 200), every = Vector2i(120, 260), pause = 6.5, room = 4.0},
-	# The show has already opened with one.
-	{first = Vector2i(38, 50), every = Vector2i(45, 65), pause = 6.0, room = 9.0},
+	{first = Vector2i(4, 16), every = Vector2i(45, 65), pause = 6.0, room = 9.0},
 	{first = Vector2i(22, 28), every = Vector2i(24, 32), pause = 8.0, room = 14.0},
 	{first = Vector2i(3, 8), every = Vector2i(20, 28), pause = 6.5, room = 9.0},
 ]
@@ -59,6 +58,19 @@ func reset() -> void:
 	_due.resize(PLAN.size())
 	for i in PLAN.size():
 		_due[i] = randi_range(PLAN[i].first.x, PLAN[i].first.y)
+
+
+## The pieces that may open a show. A dud would only look like a fault there.
+func openings() -> Array[Piece]:
+	var result: Array[Piece] = []
+	for piece: Piece in Piece.values():
+		if piece != Piece.DUD and (piece != Piece.FIRE or not _show._message.is_empty()):
+			result.append(piece)
+	return result
+
+
+func make_due(piece: Piece) -> void:
+	_due[piece] = 0
 
 
 ## The text has moved, so its edge must be looked up again.

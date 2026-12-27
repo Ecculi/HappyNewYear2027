@@ -2,14 +2,18 @@ class_name Midnight
 extends RefCounted
 ## The turn of the year. The sky gets busier during the last hour. The old year hangs
 ## in the sky while the last ten seconds are counted down, breaks at midnight into
-## sparks that gather into the new year, and a finale of a few minutes follows.
+## sparks that gather into the new year, and a finale of a few minutes follows. The very
+## last minute of it is the barrage.
 ##
 ## Everything follows the local wall clock, so a show that is opened in the middle
 ## joins the others at the right moment.
 
 ## The part that belongs to this class alone, in seconds from midnight.
 const BEGIN := -12.0
-const END := 150.0
+const BARRAGE_FROM := 150.0
+const BARRAGE_END := BARRAGE_FROM + Barrage.SECONDS
+# The great shell and the rainbows that end the barrage have the sky for themselves.
+const END := BARRAGE_END + Barrage.FINISH_SECONDS
 const COUNT_FROM := 10
 const HOUR := 3600.0
 # How long the sky calms down after the finale.
@@ -31,6 +35,7 @@ var _show: Fireworks
 var _strike := INF
 var _year := 0
 var _previewing := false
+var _barrage: Barrage
 var _last := -INF
 # Events of the program: {time, action}, in the order of time.
 var _program: Array[Dictionary] = []
@@ -40,6 +45,7 @@ var _old_year := PackedInt32Array()
 
 func _init(show: Fireworks) -> void:
 	_show = show
+	_barrage = Barrage.new(show)
 	_build_program()
 
 
@@ -58,14 +64,15 @@ func begin(clock: float) -> void:
 	_strike = start_of(_year) - _show.time_zone
 	_previewing = false
 	_old_year.clear()
+	_barrage.reset()
 	_last = clock - _strike
 
 
-## For testing: midnight comes in a moment.
-func preview(clock: float) -> void:
+## For testing: midnight comes in a moment, or the program goes on from another `time`.
+func preview(clock: float, time := BEGIN) -> void:
 	begin(clock)
-	_strike = clock - BEGIN
-	_last = BEGIN
+	_strike = clock - time
+	_last = time
 	_previewing = true
 
 
@@ -104,6 +111,8 @@ func advance(clock: float) -> void:
 	for event in _program:
 		if event.time > _last and event.time <= t and t - event.time < MAX_DELAY:
 			event.action.call()
+	if t >= BARRAGE_FROM and t < BARRAGE_END:
+		_barrage.advance(t - BARRAGE_FROM)
 	_last = t
 
 
@@ -139,9 +148,12 @@ func _build_program() -> void:
 	_at(124.0, _volley.bind(Shells.Type.KAMURO, 0.35))
 	_at(130.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
 	# A breath before the last one.
-	_at(134.0, func() -> void: _show._next_launch = _show.now + END - 134.0)
+	_at(134.0, func() -> void: _show._next_launch = _show.now + BARRAGE_FROM - 134.0)
 	_at(140.0 - Fireworks.COMET_SECONDS, _comets)
 	_at(140.0, _finish)
+	_at(BARRAGE_END, func() -> void:
+		_barrage.finish()
+		_show._next_launch = _show.now + END - BARRAGE_END)
 
 
 func _at(time: float, action: Callable) -> void:
@@ -250,11 +262,11 @@ func _corkscrews() -> void:
 	_show._corkscrew.launch([Corkscrew.Formation.CROSSING, Corkscrew.Formation.TWINS, Corkscrew.Formation.FLOCK].pick_random())
 
 
-## The end, and the new year once more for those who came late.
+## The last great shell before the barrage, and the new year once more for those who came late.
 func _finish() -> void:
 	_show._burst_giant()
 	_gather(PackedVector3Array(), LAST_YEAR_SECONDS)
-	_show._next_launch = _show.now + END - 140.0
+	_show._next_launch = _show.now + BARRAGE_FROM - 140.0
 
 
 # --- Figures -------------------------------------------------------------------

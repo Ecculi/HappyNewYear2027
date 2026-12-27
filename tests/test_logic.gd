@@ -72,7 +72,8 @@ func _init() -> void:
 		midnight.begin(strike + offset)
 		_check("year at %d" % offset, midnight._year == 2027 and absf(midnight.age(strike + offset) - offset) < 0.01)
 	_check("active", midnight.is_counting(strike - 3.0) and midnight.is_active(strike + 60.0)
-			and not midnight.is_active(strike - 60.0) and not midnight.is_active(strike + 200.0))
+			and not midnight.is_active(strike - 60.0) and midnight.is_active(strike + 200.0)
+			and not midnight.is_active(strike + 230.0))
 	_check("ordinary pace", midnight.pace(strike - 7200.0) == 1.0 and midnight.pace(strike + 7200.0) == 1.0)
 	_check("busier towards midnight", midnight.pace(strike - 60.0) < midnight.pace(strike - 1800.0))
 	var fired: Array[float] = []
@@ -80,9 +81,14 @@ func _init() -> void:
 		event.action = func() -> void: fired.append(event.time)
 	midnight.begin(strike - 11.6)
 	midnight._old_year.append(0)
-	for i in 1700:
+	_give_pool(show)
+	for i in 2300:
+		show.now += 0.1
 		midnight.advance(strike - 11.6 + i * 0.1)
 	_check("every event once: %d" % fired.size(), fired.size() == midnight._program.size())
+	_check("rockets of the barrage: %d" % midnight._barrage._count, midnight._barrage._count > 500)
+	_check("the barrage speeds up", Barrage.rate(0.0) < Barrage.rate(40.0) and Barrage.rate(40.0) < Barrage.rate(55.0))
+	_check("ordinary rockets wait for the barrage", show._next_launch > 0.0 and show._rockets.is_empty())
 	fired.clear()
 	midnight.begin(strike - 60.0)
 	midnight.advance(strike + 63.0)
@@ -146,14 +152,31 @@ func _init() -> void:
 	_check("the flare stays lit", poured._lights.size() == Fireworks.MAX_LIGHTS and poured._lights[0].has("burn"))
 	poured.free()
 
+	# Any number may open the show, but never a dud, nor a burning text without a text.
+	var opener := Fireworks.new()
+	for message: String in ["", "x"]:
+		opener._message = message
+		var opened := {}
+		for i in 2000:
+			opener._next_heart = 5
+			opener._next_swirl = 5
+			opener._next_smile = 5
+			opener._next_corkscrew = 5
+			opener._showpieces.reset()
+			opener._pick_opening()
+			var due := [opener._next_heart, opener._next_swirl, opener._next_smile, opener._next_corkscrew]
+			due.append_array(Array(opener._showpieces._due))
+			_check("at most one opening", due.count(0) <= 1)
+			opened[due.find(0)] = true
+		# -1 is an ordinary rocket; the pieces come after the four shapes.
+		_check("openings: %s" % [opened.keys()], opened.size() == (12 if message else 11)
+				and opened.has(-1) and not opened.has(4 + Showpieces.Piece.DUD)
+				and opened.has(4 + Showpieces.Piece.FIRE) == not message.is_empty())
+	opener.free()
+
 	# The stars of the big shell all turn into one colour, a new one every time.
 	var big := Fireworks.new()
-	for pool in [big._p0, big._v0, big._birth, big._end, big._kind, big._color]:
-		pool.resize(Fireworks.POOL_SIZE)
-	big._block_end.resize(Fireworks.BLOCK_COUNT)
-	big._multimesh.use_colors = true
-	big._multimesh.use_custom_data = true
-	big._multimesh.instance_count = Fireworks.POOL_SIZE
+	_give_pool(big)
 	var previous := Color.BLACK
 	for burst: Callable in [big._burst_finale, big._burst_hour, big._burst_finale]:
 		big._color_changes.clear()
@@ -269,6 +292,16 @@ func _init() -> void:
 
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
+
+
+## A show outside the tree has no room for stars yet.
+func _give_pool(show: Fireworks) -> void:
+	for pool in [show._p0, show._v0, show._birth, show._end, show._kind, show._color]:
+		pool.resize(Fireworks.POOL_SIZE)
+	show._block_end.resize(Fireworks.BLOCK_COUNT)
+	show._multimesh.use_colors = true
+	show._multimesh.use_custom_data = true
+	show._multimesh.instance_count = Fireworks.POOL_SIZE
 
 
 func _check(label: String, ok: bool) -> void:

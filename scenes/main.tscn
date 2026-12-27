@@ -200,6 +200,26 @@ focus_mode = 0
 text = "Näytä vuodenvaihde"
 flat = true
 
+[node name="Barrage" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä rakettitykitys"
+flat = true
+
+[node name="Rainbows" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä tykityksen loppu"
+flat = true
+
 [node name="World" type="Button" parent="UI/Bar"]
 unique_name_in_owner = true
 visible = false
