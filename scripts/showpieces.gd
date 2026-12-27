@@ -19,7 +19,7 @@ const PLAN: Array[Dictionary] = [
 	{first = Vector2i(4, 16), every = Vector2i(45, 65), pause = 6.0, room = 20.0},
 	{first = Vector2i(22, 28), every = Vector2i(24, 32), pause = 8.0, room = 14.0},
 	{first = Vector2i(3, 8), every = Vector2i(20, 28), pause = 6.5, room = 9.0},
-	{first = Vector2i(8, 13), every = Vector2i(26, 36), pause = 5.0, room = 5.0},
+	{first = Vector2i(15, 30), every = Vector2i(60, 90), pause = 6.0, room = 5.0},
 ]
 const SILVER := Color(0.86, 0.92, 1.0)
 

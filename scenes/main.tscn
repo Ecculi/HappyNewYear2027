@@ -1,9 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/fireworks.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/sounds.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/speaker_button.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/replay_button.gd" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="field"]
 content_margin_left = 16.0
@@ -136,6 +137,21 @@ grow_horizontal = 0
 focus_mode = 0
 flat = true
 script = ExtResource("4")
+
+[node name="Replay" type="Button" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -100.0
+offset_top = 8.0
+offset_right = -56.0
+offset_bottom = 52.0
+grow_horizontal = 0
+focus_mode = 0
+flat = true
+script = ExtResource("5")
 
 [node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true

@@ -13,7 +13,11 @@ extends RefCounted
 
 ## The part that belongs to this class alone, in seconds from midnight.
 const BEGIN := -12.0
-const BARRAGE_FROM := 150.0
+# Chosen so that the whole program, with the countdown, takes four minutes.
+const BARRAGE_FROM := 126.6
+# The last great shell before the barrage, and the breath before that.
+const FINISH_AT := BARRAGE_FROM - 10.0
+const BREATH_FROM := FINISH_AT - 5.5
 const BARRAGE_END := BARRAGE_FROM + Barrage.SECONDS
 # The great shell and the rainbows that end the barrage have the sky for themselves.
 const FORTUNES_FROM := BARRAGE_END + Barrage.FINISH_SECONDS
@@ -79,7 +83,7 @@ func begin(clock: float) -> void:
 	_last = clock - _strike
 
 
-## For testing: midnight comes in a moment, or the program goes on from another `time`.
+## Midnight comes in a moment, or for testing the program goes on from another `time`.
 func preview(clock: float, time := BEGIN) -> void:
 	begin(clock)
 	_strike = clock - time
@@ -96,6 +100,11 @@ func is_active(clock: float) -> bool:
 	return age(clock) >= BEGIN and age(clock) < END
 
 
+## Whether the real program is over, so that it can be played once more.
+func can_replay(clock: float) -> bool:
+	return not _previewing and age(clock) >= END
+
+
 func is_counting(clock: float) -> bool:
 	return age(clock) >= BEGIN and age(clock) < 0.0
 
@@ -108,8 +117,8 @@ func pace(clock: float) -> float:
 	if t < 0.0:
 		return lerpf(1.0, 0.5, (t + HOUR) / HOUR)
 	if t < END:
-		return lerpf(0.6, 0.5, t / END)
-	return lerpf(0.55, 1.0, (t - END) / AFTERGLOW)
+		return lerpf(0.45, 0.4, t / END)
+	return lerpf(0.5, 1.0, (t - END) / AFTERGLOW)
 
 
 func advance(clock: float) -> void:
@@ -165,29 +174,35 @@ func _build_program() -> void:
 	# The rocket hits the text when the new year fades from the sky.
 	_at(6.5, func() -> void: _show._showpieces.launch(Showpieces.Piece.FIRE))
 	_at(9.0, _volley.bind(Shells.Type.PALM, 0.0))
-	_at(14.0, _corkscrews)
-	_at(20.0, _volley.bind(Shells.Type.STROBE, 0.3))
-	_at(26.0, func() -> void:
+	_at(13.0, _corkscrews)
+	_at(17.0, _volley.bind(Shells.Type.STROBE, 0.3))
+	_at(22.0, func() -> void:
 		_show._salvo.launch()
 		_show._next_launch = _show.now + Salvo.SECONDS)
-	_at(42.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
-	_at(48.0, _corkscrews)
-	_at(56.0, _volley.bind(Shells.Type.COLOR_CHANGE, 0.3))
-	_at(66.0, _volley.bind(Shells.Type.SATURN, 0.0))
-	_at(72.0, _corkscrews)
-	_at(80.0, _volley.bind(Shells.Type.SHELL_OF_SHELLS, 0.3))
-	_at(90.0, _volley.bind(Shells.Type.FISH, 0.0))
-	_at(97.0, _corkscrews)
-	_at(104.0, _volley.bind(Shells.Type.PALM, 0.25))
-	_at(110.0, _volley.bind(Shells.Type.STROBE, 0.0))
-	_at(116.0, _volley.bind(Shells.Type.COLOR_CHANGE, 0.2))
-	_at(121.0, _corkscrews)
-	_at(124.0, _volley.bind(Shells.Type.KAMURO, 0.35))
-	_at(130.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
+	_at(35.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
+	_at(39.0, _corkscrews)
+	_at(43.5, _volley.bind(Shells.Type.COLOR_CHANGE, 0.3))
+	_at(49.0, _volley.bind(Shells.Type.SATURN, 0.0))
+	_at(53.0, _corkscrews)
+	_at(57.0, _volley.bind(Shells.Type.SHELL_OF_SHELLS, 0.3))
+	_at(62.0, _volley.bind(Shells.Type.FISH, 0.0))
+	_at(66.5, _corkscrews)
+	_at(70.5, _volley.bind(Shells.Type.PALM, 0.25))
+	_at(75.0, _volley.bind(Shells.Type.STROBE, 0.0))
+	_at(79.0, _volley.bind(Shells.Type.COLOR_CHANGE, 0.2))
+	_at(83.0, _corkscrews)
+	_at(86.5, _volley.bind(Shells.Type.KAMURO, 0.35))
+	_at(91.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
+	# Closer and closer together towards the end.
+	_at(94.5, _volley.bind(Shells.Type.RAINBOW, 0.2))
+	_at(98.0, _corkscrews)
+	_at(101.0, _volley.bind(Shells.Type.SATURN, 0.0))
+	_at(104.0, _volley.bind(Shells.Type.PALM, 0.15))
+	_at(107.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
 	# A breath before the last one.
-	_at(134.0, func() -> void: _show._next_launch = _show.now + BARRAGE_FROM - 134.0)
-	_at(140.0 - Fireworks.COMET_SECONDS, _comets)
-	_at(140.0, _finish)
+	_at(BREATH_FROM, func() -> void: _show._next_launch = _show.now + BARRAGE_FROM - BREATH_FROM)
+	_at(FINISH_AT - Fireworks.COMET_SECONDS, _comets)
+	_at(FINISH_AT, _finish)
 	_at(BARRAGE_END, func() -> void:
 		_barrage.finish()
 		_show._next_launch = _show.now + Barrage.FINISH_SECONDS)
@@ -300,7 +315,7 @@ func _corkscrews() -> void:
 func _finish() -> void:
 	_show._burst_giant()
 	_gather()
-	_show._next_launch = _show.now + BARRAGE_FROM - 140.0
+	_show._next_launch = _show.now + BARRAGE_FROM - FINISH_AT
 
 
 # --- Figures -------------------------------------------------------------------

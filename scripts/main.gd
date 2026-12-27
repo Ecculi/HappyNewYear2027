@@ -38,6 +38,7 @@ var _drawing := false
 @onready var _bar: Control = %Bar
 @onready var _copy: Button = %Copy
 @onready var _speaker: SpeakerButton = %Speaker
+@onready var _replay: ReplayButton = %Replay
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
 @onready var _midnight: Button = %Midnight
@@ -75,6 +76,7 @@ func _ready() -> void:
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
 	_speaker.pressed.connect(_on_mute)
+	_replay.pressed.connect(_fireworks.preview_midnight)
 	_debug = _is_debug()
 	_aurora.visible = _debug
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
@@ -129,6 +131,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_charge(delta)
+	_replay.visible = _fireworks.can_replay_midnight()
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
@@ -255,6 +258,7 @@ func _show_prompt() -> void:
 	ShareLink.clear_page()
 	_bar.hide()
 	_speaker.hide()
+	_replay.hide()
 	_prompt.show()
 	_edit.text = _message
 	_on_text_changed()

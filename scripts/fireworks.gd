@@ -564,7 +564,12 @@ func preview_hour() -> void:
 	_later(COMET_SECONDS, _burst_hour)
 
 
-## For testing: the last seconds of the year and the finale, right now.
+## Whether the new year has come and its program is over.
+func can_replay_midnight() -> bool:
+	return running and _midnight.can_replay(clock.call())
+
+
+## The last seconds of the year and the finale, right now.
 func preview_midnight() -> void:
 	if running:
 		_volleys.clear()

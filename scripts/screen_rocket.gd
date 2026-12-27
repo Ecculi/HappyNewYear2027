@@ -12,7 +12,10 @@ const BOUNCE_SECONDS := 1.6
 const START_Z := -3000.0
 # The glass is as close as the stars can be drawn; see perspective() in stars.gdshader.
 const GLASS_Z := 1200.0
-const BURST_Z := 110.0
+# Much closer than any other shell, so its balls of fire look large.
+const BURST_Z := 640.0
+const BURST_RADIUS := 640.0
+const BALL_SIZE := 4.2
 
 # The body in world units, measured from its middle along the axis.
 const RADIUS := 19.0
@@ -147,7 +150,7 @@ func advance(delta: float) -> void:
 		var t := maxf(_show.now - _struck - STICK_SECONDS, 0.0)
 		if t >= BOUNCE_SECONDS:
 			_flying = false
-			_show._burst(Ballistics.position(_hit, _rebound, DRAG, GRAVITY, BOUNCE_SECONDS))
+			_burst(Ballistics.position(_hit, _rebound, DRAG, GRAVITY, BOUNCE_SECONDS))
 			_redraw()
 			return
 		_at = Ballistics.position(_hit, _rebound, DRAG, GRAVITY, t)
@@ -201,7 +204,8 @@ func _strike() -> void:
 	_hit_axis = _axis
 	_hit_side = _side
 	var half := _show._view / _show._scale * 0.5
-	var target := Vector3(randf_range(-0.55, 0.55) * half.x, randf_range(-0.5, -0.1) * half.y, BURST_Z)
+	var target := Vector3(randf_range(-0.55, 0.55) * half.x, randf_range(-0.5, -0.1) * half.y, 0.0) / _show._perspective(BURST_Z)
+	target.z = BURST_Z
 	_rebound = Ballistics.velocity_to_reach(_hit, target, DRAG, GRAVITY, BOUNCE_SECONDS)
 	var push := Vector3.UP.rotated(Vector3.BACK, randf() * TAU)
 	_tumble_axis = _axis.cross(push).normalized()
@@ -286,6 +290,20 @@ func _paint_mark() -> void:
 			line.append(at + crack[i] * _show._scale)
 			shades.append(Color(0.8, 0.88, 1.0, 0.6 * fade * (1.0 - float(i) / crack.size())))
 		glass.draw_polyline_colors(line, shades, maxf(1.8 * _show._scale, 1.0), true)
+
+
+## A shell that opens right in front of the viewer: large balls of fire, some of which
+## fly past the screen.
+func _burst(at: Vector3) -> void:
+	var color: Color = Fireworks.PALETTE.pick_random()
+	for i in 130:
+		var inner := i % 3 == 0
+		var kind := Fireworks.Kind.PEONY if inner else Fireworks.Kind.CHRYSANTHEMUM
+		var speed := BURST_RADIUS * Fireworks.DRAG[kind] * randf_range(0.92, 1.06) * (0.55 if inner else 1.0)
+		_show._star(kind, at, _show._sphere_direction(i, 130) * speed, 2.6,
+				Fireworks.GOLD if inner else color, BALL_SIZE * randf_range(0.8, 1.25))
+	_show._flash(at, color, color, 2.4, 2.4, 1.9, 3.2)
+	_show.shell_burst.emit(1.7, 0.2)
 
 
 # --- The body --------------------------------------------------------------------

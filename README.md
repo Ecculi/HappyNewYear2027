@@ -27,8 +27,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   kynttilät heittävät ruudun alareunasta värillisiä palloja, jotka kimpoilevat kirjaimista.
 - Hyvin harvoin nousee suutari: se vain pihahtaa ja putoaa, mutta räjähtää sekunnin päästä
   jättimäisenä.
-- Joskus raketti lentää suoraan katsojaa kohti, kolahtaa näytön lasiin ja kimpoaa pyörien
-  takaisin taivaalle, missä se räjähtää. Lasiin jää hetkeksi nokea ja säröjä.
+- Harvoin raketti lentää suoraan katsojaa kohti, kolahtaa näytön lasiin ja kimpoaa pyörien
+  takaisin taivaalle, missä se räjähtää lähellä katsojaa isoiksi tulipalloiksi. Lasiin jää hetkeksi nokea ja säröjä.
 - Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
@@ -60,6 +60,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Lopuksi neljä rakettia nousee peräkkäin, ja kukin räjähtää yhdeksi uuden vuosiluvun
   numeroksi: 2, 0, 2 ja 7. Numeroiden kipinät alkavat heti vajota alas.
   Ohjelman jälkeen vuosilukuraketit nousevat uudestaan kahden minuutin välein.
+- Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
+  nappi, joka näyttää vuodenvaihteen uudestaan alusta.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
@@ -81,7 +83,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 
 ## Testaus
 
-Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
+Esityksen aikana näkyvät vain kaiutin ja vuodenvaihteen jälkeen sen uusintanappi. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
 ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
