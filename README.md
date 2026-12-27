@@ -32,6 +32,9 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
   risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus, monipommi
   sekä tuhat kukkaa, jossa yhdestä raketista aukeaa kymmeniä pieniä palloja lähes yhtä aikaa.
+- Moni erikoispommi vaihtaa väriä lennossa: kameleontti vaihtaa koko pallon värin kerralla
+  monta kertaa, sateenkaaren värit kiertävät palloa ympäri, väriaalto etenee keskeltä reunalle,
+  haamupommi sammuu ja syttyy uudessa värissä, ja tulen ja jään puolikkaat vaihtavat paikkaa.
 - Osasta raketeista jää savuvana, joka erottuu räjähdysten valossa ja hajoaa tuuleen.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
@@ -78,7 +81,7 @@ tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukais
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
 ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
-roomalaiset kynttilät, tuhat kukkaa ja joulupukin.
+roomalaiset kynttilät, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu

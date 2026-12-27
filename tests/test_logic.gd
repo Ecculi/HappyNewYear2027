@@ -192,6 +192,29 @@ func _init() -> void:
 		previous = turn
 	big.free()
 
+	# The colour changers: every star goes through several colours and ends up lit.
+	for type: Shells.Type in Shells.COLOR_CHANGERS:
+		if type == Shells.Type.COLOR_CHANGE:
+			continue
+		for z: float in [-250.0, 100.0]:
+			var changer := Fireworks.new()
+			_give_pool(changer)
+			changer._shells.burst(type, Vector3(0.0, 0.0, z))
+			var changing := {}
+			for event in changer._color_changes:
+				changing[event.index] = {}
+			for step in 40:
+				for index: int in changing:
+					changing[index][changer._color[index]] = true
+				changer.now += 0.1
+				changer._update_color_changes()
+			var label: String = Shells.Type.find_key(type)
+			_check("%s changes colour" % label, changing.size() >= 150 and changer._color_changes.is_empty()
+					and changing.values().all(func(seen: Dictionary) -> bool: return seen.size() >= 2))
+			_check("%s ends up lit" % label, changing.keys().all(func(i: int) -> bool: return changer._color[i].v > 0.5))
+			_check("%s spares the pool" % label, changer._next < 700)
+			changer.free()
+
 	# Every greeting must be possible to write in the show.
 	var drawer := Fireworks.new()
 	root.add_child(drawer)

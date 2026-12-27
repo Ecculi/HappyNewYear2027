@@ -4,10 +4,13 @@ extends RefCounted
 ## is known in advance, so later stars are spawned right away with birth times in
 ## the future.
 
-enum Type { PALM, KAMURO, CROSSETTE, STROBE, COLOR_CHANGE, FISH, HORSETAIL, SATURN, SHELL_OF_SHELLS, THOUSAND_FLOWERS }
+enum Type { PALM, KAMURO, CROSSETTE, STROBE, COLOR_CHANGE, FISH, HORSETAIL, SATURN, SHELL_OF_SHELLS, THOUSAND_FLOWERS, CHAMELEON, RAINBOW, RIPPLE, GHOST, FIRE_AND_ICE }
 
 # These can open in front of the text, because all their stars can break on it.
-const FRONT_TYPES: Array[Type] = [Type.PALM, Type.HORSETAIL, Type.SATURN]
+const FRONT_TYPES: Array[Type] = [Type.PALM, Type.HORSETAIL, Type.SATURN,
+		Type.CHAMELEON, Type.RAINBOW, Type.FIRE_AND_ICE]
+## The shells whose stars change colour in flight.
+const COLOR_CHANGERS: Array[Type] = [Type.CHAMELEON, Type.RAINBOW, Type.RIPPLE, Type.GHOST, Type.FIRE_AND_ICE, Type.COLOR_CHANGE]
 const SILVER := Color(0.92, 0.95, 1.0)
 
 var _show: Fireworks
@@ -54,6 +57,16 @@ func burst(type: Type, at: Vector3) -> void:
 			_shell_of_shells(at, radius, dim)
 		Type.THOUSAND_FLOWERS:
 			_thousand_flowers(at, radius, dim)
+		Type.CHAMELEON:
+			_chameleon(at, radius, dim)
+		Type.RAINBOW:
+			_rainbow(at, radius, dim)
+		Type.RIPPLE:
+			_ripple(at, radius, dim)
+		Type.GHOST:
+			_ghost(at, radius, dim)
+		Type.FIRE_AND_ICE:
+			_fire_and_ice(at, radius, dim)
 	_show.shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
 
 
@@ -251,6 +264,119 @@ func _thousand_flowers(at: Vector3, radius: float, dim: float) -> void:
 	for i in 6:
 		_show._later(0.7 + 0.055 * i, func() -> void: _show.shell_burst.emit(0.35, 1.0 - at.z / 600.0))
 	_show._later(0.85, _show.stars_crackled.emit)
+
+
+## The whole ball snaps from one colour to the next, several times, all stars at once.
+func _chameleon(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.STEADY
+	const STEP := 0.55
+	var colors := _color_chain(5)
+	var speed := radius * Fireworks.DRAG[KIND]
+	for i in 170:
+		var index := _show._star(KIND, at, _show._sphere_direction(i, 170) * speed * randf_range(0.94, 1.05), 3.3, colors[0] * dim, 1.2)
+		for j in range(1, colors.size()):
+			_recolor(index, STEP * j + randf_range(0.0, 0.05), colors[j] * dim)
+	_show._flash(at, colors[0], colors[0] * dim, 1.4)
+	# The sky changes colour along with the stars.
+	for j in range(1, colors.size()):
+		_show._later(STEP * j, _show._add_light.bind({
+			time = _show.now + STEP * j, position = at, color = colors[j] * dim,
+			power = 0.4, decay = 0.4, reach = minf(1.0, _show._perspective(at.z) * 1.25),
+		}))
+
+
+## A ball in all the colours of the rainbow, which go around it like a wheel.
+func _rainbow(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.STEADY
+	const STEPS := 14
+	var speed := radius * Fireworks.DRAG[KIND]
+	var turn := 0.075 * (1.0 if randf() < 0.5 else -1.0)
+	for i in 170:
+		var direction := _show._sphere_direction(i, 170)
+		var hue := Vector2(direction.x, direction.y).angle() / TAU
+		var index := _show._star(KIND, at, direction * speed * randf_range(0.95, 1.04), 3.2, _hue(hue) * dim, 1.2)
+		for j in range(1, STEPS):
+			_recolor(index, 0.3 + 0.19 * j, _hue(hue + turn * j) * dim)
+	_show._flash(at, Color.WHITE, Color(1.0, 0.85, 0.95) * dim, 1.4)
+
+
+## Balls inside each other. New colours start from the middle and run out to the rim.
+func _ripple(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.STEADY
+	const LAYERS: Array[int] = [20, 40, 60, 80]
+	var colors := _color_chain(4)
+	for layer in LAYERS.size():
+		var speed := radius * Fireworks.DRAG[KIND] * (layer + 1.0) / LAYERS.size()
+		for i in LAYERS[layer]:
+			var v := _away(at, _show._sphere_direction(i, LAYERS[layer]) * speed * randf_range(0.97, 1.03))
+			var index := _show._spawn(KIND, at, v, _show.now, randf_range(3.0, 3.5), colors[0] * dim, randf_range(3.0, 3.8))
+			for j in range(1, colors.size()):
+				_recolor(index, 0.65 * j + 0.17 * layer + randf_range(0.0, 0.04), colors[j] * dim)
+	_show._flash(at, colors[0], colors[0].lerp(colors[1], 0.4) * dim, 1.5)
+
+
+## A ghost shell: darkness sweeps over the ball, and the stars that went out light up
+## again in another colour, twice.
+func _ghost(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.STEADY
+	const DARK := 0.32
+	var colors := _color_chain(3)
+	var axis := Vector2.from_angle(randf() * TAU)
+	var speed := radius * Fireworks.DRAG[KIND]
+	for i in 180:
+		var direction := _show._sphere_direction(i, 180)
+		var v := _away(at, direction * speed * randf_range(0.95, 1.04))
+		var index := _show._spawn(KIND, at, v, _show.now, randf_range(3.5, 3.9), colors[0] * dim, randf_range(3.2, 4.0))
+		# The second sweep comes back from the other side.
+		var place := axis.dot(Vector2(direction.x, direction.y))
+		for j in range(1, colors.size()):
+			var t := 1.15 * j - 0.1 + 0.35 * place * (1.0 if j == 1 else -1.0) + randf_range(-0.03, 0.03)
+			_recolor(index, t, Color.BLACK)
+			_recolor(index, t + DARK, colors[j] * dim)
+	_show._flash(at, colors[0], colors[0] * dim, 1.2)
+
+
+## One half burns in the colours of fire, the other in those of ice, and they trade places.
+func _fire_and_ice(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.STEADY
+	const FIRE: Array[Color] = [Color(1.0, 0.16, 0.08), Color(1.0, 0.5, 0.08)]
+	const ICE: Array[Color] = [Color(0.15, 0.4, 1.0), Color(0.3, 0.9, 1.0)]
+	var axis := Vector2.from_angle(randf() * TAU)
+	var speed := radius * Fireworks.DRAG[KIND]
+	for i in 170:
+		var direction := _show._sphere_direction(i, 170)
+		var burning := axis.dot(Vector2(direction.x, direction.y)) > 0.0
+		var shade := randi() % 2
+		var index := _show._star(KIND, at, direction * speed * randf_range(0.94, 1.05), 3.2,
+				(FIRE if burning else ICE)[shade] * dim, 1.2)
+		for j in range(1, 4):
+			burning = not burning
+			_recolor(index, 0.7 * j + randf_range(0.0, 0.2), (FIRE if burning else ICE)[shade] * dim)
+	_show._flash(at, Color.WHITE, Color(0.8, 0.5, 0.9) * dim, 1.4)
+
+
+## Gives a star that was just born another colour at the age of `delay`.
+func _recolor(index: int, delay: float, color: Color) -> void:
+	_show._color_changes.append({time = _show.now + delay, index = index, birth = _show.now, color = color})
+
+
+func _hue(hue: float) -> Color:
+	return Color.from_hsv(fposmod(hue, 1.0), 0.85, 1.0)
+
+
+## Different palette colours, each easy to tell apart from the one before it.
+func _color_chain(count: int) -> Array[Color]:
+	var left: Array[Color] = Fireworks.PALETTE.duplicate()
+	left.shuffle()
+	var chain: Array[Color] = [left.pop_back()]
+	while chain.size() < count:
+		var next := 0
+		for i in left.size():
+			if _show._differs(left[i], chain[-1]):
+				next = i
+				break
+		chain.append(left.pop_at(next))
+	return chain
 
 
 ## Two palette colours that are easy to tell apart.

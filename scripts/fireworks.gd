@@ -129,7 +129,7 @@ var _rockets: Array[Dictionary] = []
 var _impacts: Array[Dictionary] = []
 var _crackles: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
-# Stars of the big shell that wait for their second colour: {time, index, birth, color}.
+# Stars that wait for their next colour: {time, index, birth, color}.
 var _color_changes: Array[Dictionary] = []
 var _last_turn := Color.BLACK
 var _next_launch := 0.0
@@ -139,6 +139,7 @@ var _next_heart := 0
 var _next_swirl := 0
 var _next_corkscrew := 0
 var _next_smile := 0
+var _next_color_changer := 0
 var _last_click := -1.0
 var _last_gifts := -1.0
 var _charge_sparks := 0.0
@@ -605,6 +606,13 @@ func preview_smile() -> void:
 func preview_shell(type: Shells.Type) -> void:
 	if running and _rockets.size() < MAX_ROCKETS:
 		_launch(_pick_heart_target(), Shape.NORMAL, func(at: Vector3) -> void: _shells.burst(type, at))
+
+
+## For testing: the next of the shells that change colour, right now.
+func preview_color_changer() -> void:
+	if running and _rockets.size() < MAX_ROCKETS:
+		preview_shell(Shells.COLOR_CHANGERS[_next_color_changer])
+		_next_color_changer = (_next_color_changer + 1) % Shells.COLOR_CHANGERS.size()
 
 
 ## For testing: any of the rare pieces, right now.

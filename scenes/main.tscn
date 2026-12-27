@@ -370,6 +370,16 @@ focus_mode = 0
 text = "Näytä tuhat kukkaa"
 flat = true
 
+[node name="ColorChangers" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä väriä vaihtava pommi"
+flat = true
+
 [node name="Santa" type="Button" parent="UI/Bar"]
 unique_name_in_owner = true
 visible = false

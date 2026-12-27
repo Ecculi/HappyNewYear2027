@@ -106,6 +106,8 @@ func _ready() -> void:
 	for button: Button in shells:
 		button.visible = _debug
 		button.pressed.connect(_fireworks.preview_shell.bind(shells[button]))
+	%ColorChangers.visible = _debug
+	%ColorChangers.pressed.connect(_fireworks.preview_color_changer)
 	_santa.visible = _debug
 	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)
