@@ -30,6 +30,8 @@ uniform float now;
 uniform vec2 center;
 uniform float view_scale = 1.0;
 uniform float camera_distance = 1400.0;
+// See Fireworks.DEPTH_LIGHT.
+uniform float depth_light = 340.0;
 // +1 draws what is in front of the text plane, -1 what is behind it.
 uniform float side = 1.0;
 uniform float kind_drag[KINDS];
@@ -127,6 +129,10 @@ void vertex() {
 		VERTEX = vec2(-1.0e5);
 	} else {
 		float head = min(age, end_age);
+		// What has flown towards the viewer burns brighter and larger than what is on the
+		// far side of the ball: this is what makes a burst look round and not flat.
+		float near = kind == SMOKE ? 1.0 : exp(clamp(head_z - p0.z, -500.0, 260.0) / depth_light);
+		size *= sqrt(near);
 		float f = clamp(head / life, 0.0, 1.0);
 		float glow = pow(1.0 - f, 0.7);
 		if (kind >= SWIRL) {
@@ -146,7 +152,7 @@ void vertex() {
 			glow *= 1.8 * step(0.78, fract(now * (2.6 + 2.0 * seed) + seed * 17.0));
 		}
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
-		v_color = COLOR.rgb * glow;
+		v_color = COLOR.rgb * glow * near;
 
 		if (kind == SMOKE) {
 			vec3 p = path(p0, v0, k, g, 0.0, head);
@@ -174,10 +180,13 @@ void vertex() {
 			vec2 d = to_screen(path(p0, v0, k, g, turn, t + 0.01), center, view_scale) - s;
 			float len = length(d);
 			vec2 n = len > 1.0e-4 ? vec2(-d.y, d.x) / len : vec2(1.0, 0.0);
-			float width = max(size * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), 0.8);
+			// Tails pile up in the middle of a large burst and would burn it white, so those
+			// of the near stars grow neither brighter nor wider.
+			float excess = max(near, 1.0);
+			float width = max(size / sqrt(excess) * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), 0.8);
 			VERTEX = s + n * UV.y * width;
 			v_z = p.z;
-			v_color *= 1.0 - smoothstep(0.0, trail, age - end_age);
+			v_color *= (1.0 - smoothstep(0.0, trail, age - end_age)) / excess;
 		}
 	}
 }

@@ -58,13 +58,15 @@ func _red_green(at: Vector3, size: float) -> void:
 	const STARS := 120
 	var speed := _radius() * size * Fireworks.DRAG[KIND]
 	for i in STARS:
-		var v := _away(_show._sphere_direction(i, STARS) * speed * randf_range(0.8, 1.06))
+		var v := Fireworks.keep_behind(KIND, at, _show._sphere_direction(i, STARS) * speed * randf_range(0.8, 1.06))
 		var turn := randf_range(0.5, 0.75)
 		var index := _show._spawn(KIND, at, v, _show.now, 3.2, (RED if i % 4 else ORANGE) * 1.3, 4.6)
 		_show._end[index] = turn
 		_show._write_motion(index)
-		_show._spawn(KIND, _position(at, v, turn), _velocity(v, turn), _show.now + turn,
-				randf_range(2.0, 2.7), (GREEN if i % 3 else RED) * 1.3, 4.8)
+		var spot := _position(at, v, turn)
+		var near := Fireworks.depth_light(spot.z - at.z)
+		_show._spawn(KIND, spot, _velocity(v, turn), _show.now + turn,
+				randf_range(2.0, 2.7), (GREEN if i % 3 else RED) * 1.3 * near, 4.8 * sqrt(near))
 	_open(at, RED.lerp(GREEN, 0.35), 1.0)
 
 
@@ -73,7 +75,7 @@ func _pink_orange(at: Vector3) -> void:
 	const BRANCHES := 26
 	var speed := _radius() * 0.72 * Fireworks.DRAG[KIND]
 	for i in BRANCHES:
-		var v := _away(_show._sphere_direction(i, BRANCHES) * speed * randf_range(0.85, 1.05))
+		var v := Fireworks.keep_behind(KIND, at, _show._sphere_direction(i, BRANCHES) * speed * randf_range(0.85, 1.05))
 		v.y -= speed * 0.12
 		_show._spawn(KIND, at, v, _show.now, randf_range(2.7, 3.2), ORANGE * 1.3, 5.2)
 		for j in 9:
@@ -82,7 +84,7 @@ func _pink_orange(at: Vector3) -> void:
 					_velocity(v, t) * 0.3 + _show._random_direction() * 26.0, _show.now + t,
 					randf_range(0.5, 1.2), ORANGE.lerp(Color(1.0, 0.8, 0.4), randf()), randf_range(1.3, 2.2))
 	for i in 80:
-		var v := _away(_show._sphere_direction(i, 80) * speed * randf_range(0.3, 0.5))
+		var v := Fireworks.keep_behind(Fireworks.Kind.CHRYSANTHEMUM, at, _show._sphere_direction(i, 80) * speed * randf_range(0.3, 0.5))
 		_show._spawn(Fireworks.Kind.CHRYSANTHEMUM, at, v, _show.now, randf_range(1.5, 2.1), PINK * 1.2, 3.8)
 	_open(at, PINK, 0.8)
 
@@ -96,11 +98,6 @@ func _open(at: Vector3, color: Color, strength: float) -> void:
 func _glow() -> void:
 	_show._add_light({time = _show.now, position = Vector3(0.0, 0.0, -100.0), color = NIGHT,
 			power = 0.8, decay = 3.5, reach = 2.6})
-
-
-## Away from the text: these shells are to be seen whole behind it.
-func _away(v: Vector3) -> Vector3:
-	return Vector3(v.x, v.y, -absf(v.z))
 
 
 func _position(at: Vector3, v: Vector3, t: float) -> Vector3:
