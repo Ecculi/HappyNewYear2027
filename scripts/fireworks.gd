@@ -256,7 +256,7 @@ func start(message: String) -> void:
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
 	_next_swirl = randi_range(8, 10)
-	_next_corkscrew = randi_range(3, 5)
+	_next_corkscrew = randi_range(6, 9)
 	_next_smile = randi_range(12, 16)
 	_showpieces.reset()
 	_pick_opening()
@@ -451,7 +451,7 @@ func _process(delta: float) -> void:
 			_launch(_pick_heart_target(), Shape.SMILE)
 			_next_launch = now + 2.8
 		elif _launch_count >= _next_corkscrew:
-			_next_corkscrew = _launch_count + randi_range(6, 9)
+			_next_corkscrew = _launch_count + randi_range(12, 17)
 			_corkscrew.launch_next()
 			_next_launch = now + 2.4
 		else:
