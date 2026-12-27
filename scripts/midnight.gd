@@ -116,6 +116,8 @@ func _build_program() -> void:
 	_at(8.0, func() -> void:
 		if not _show.is_aurora_showing():
 			_show.toggle_aurora())
+	# The rocket hits the text when the new year fades from the sky.
+	_at(6.5, func() -> void: _show._showpieces.launch(Showpieces.Piece.FIRE))
 	_at(9.0, _volley.bind(Shells.Type.PALM, 0.0))
 	_at(14.0, _corkscrews)
 	_at(20.0, _volley.bind(Shells.Type.STROBE, 0.3))
@@ -266,16 +268,23 @@ static func write(number: String, height: float, spacing: float) -> PackedVector
 	var points := PackedVector2Array()
 	for i in number.length():
 		var shift := Vector2((i - (number.length() - 1) * 0.5) * ADVANCE, 0.0)
-		for stroke in _strokes(int(number[i])):
-			var curve := Curve2D.new()
-			for point in stroke:
-				curve.add_point((point + shift) * height)
-			var length := curve.get_baked_length()
-			var steps := maxi(roundi(length / spacing), 1)
-			# The last point of a closed stroke is also its first.
-			var closed := stroke[0].distance_to(stroke[-1]) < 0.001
-			for j in (steps if closed else steps + 1):
-				points.append(curve.sample_baked(length * j / steps))
+		points.append_array(sample(_strokes(int(number[i])), shift, height, spacing))
+	return points
+
+
+## Points along the strokes of one letter or figure, moved by `shift` before scaling.
+static func sample(strokes: Array[PackedVector2Array], shift: Vector2, height: float, spacing: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for stroke in strokes:
+		var curve := Curve2D.new()
+		for point in stroke:
+			curve.add_point((point + shift) * height)
+		var length := curve.get_baked_length()
+		var steps := maxi(roundi(length / spacing), 1)
+		# The last point of a closed stroke is also its first.
+		var closed := stroke[0].distance_to(stroke[-1]) < 0.001
+		for j in (steps if closed else steps + 1):
+			points.append(curve.sample_baked(length * j / steps))
 	return points
 
 

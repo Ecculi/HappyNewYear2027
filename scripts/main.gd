@@ -60,8 +60,10 @@ func _ready() -> void:
 	_fireworks.minute_struck.connect(_sounds.finale)
 	_fireworks.giant_burst.connect(_sounds.finale)
 	_fireworks.waterfall_lit.connect(_sounds.waterfall)
+	_fireworks.text_lit.connect(_sounds.fire)
 	_fireworks.wheel_lit.connect(_sounds.wheel)
 	_fireworks.rocket_fizzled.connect(_sounds.fizzle)
+	_fireworks.candle_popped.connect(_sounds.candle)
 	_add_flags()
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
@@ -77,6 +79,8 @@ func _ready() -> void:
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
 	_hour.visible = _debug
 	_hour.pressed.connect(_fireworks.preview_hour)
+	%World.visible = _debug
+	%World.pressed.connect(_fireworks.preview_world)
 	_midnight.visible = _debug
 	_midnight.pressed.connect(_fireworks.preview_midnight)
 	_salvo.visible = _debug
@@ -86,10 +90,14 @@ func _ready() -> void:
 	_smile.visible = _debug
 	_smile.pressed.connect(_fireworks.preview_smile)
 	# In the order of Showpieces.Piece.
-	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud]
+	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud, %Fire, %Flares, %Candles]
 	for i in pieces.size():
 		pieces[i].visible = _debug
 		pieces[i].pressed.connect(_fireworks.preview_showpiece.bind(i))
+	var shells := {%Ghost: Shells.Type.GHOST, %Flowers: Shells.Type.THOUSAND_FLOWERS}
+	for button: Button in shells:
+		button.visible = _debug
+		button.pressed.connect(_fireworks.preview_shell.bind(shells[button]))
 	_santa.visible = _debug
 	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)

@@ -94,10 +94,8 @@ func _open(at: Vector3, color: Color, strength: float) -> void:
 
 ## The deep blue of the sky, dark enough to let the colours stand out.
 func _glow() -> void:
-	_show._lights.append({time = _show.now, position = Vector3(0.0, 0.0, -100.0), color = NIGHT,
+	_show._add_light({time = _show.now, position = Vector3(0.0, 0.0, -100.0), color = NIGHT,
 			power = 0.8, decay = 3.5, reach = 2.6})
-	if _show._lights.size() > Fireworks.MAX_LIGHTS:
-		_show._lights.pop_front()
 
 
 ## Away from the text: these shells are to be seen whole behind it.

@@ -4,7 +4,7 @@ extends RefCounted
 ## is known in advance, so later stars are spawned right away with birth times in
 ## the future.
 
-enum Type { PALM, KAMURO, CROSSETTE, STROBE, COLOR_CHANGE, FISH, HORSETAIL, SATURN, SHELL_OF_SHELLS }
+enum Type { PALM, KAMURO, CROSSETTE, STROBE, COLOR_CHANGE, FISH, HORSETAIL, SATURN, SHELL_OF_SHELLS, GHOST, THOUSAND_FLOWERS }
 
 # These can open in front of the text, because all their stars can break on it.
 const FRONT_TYPES: Array[Type] = [Type.PALM, Type.HORSETAIL, Type.SATURN]
@@ -52,6 +52,10 @@ func burst(type: Type, at: Vector3) -> void:
 			_saturn(at, radius, dim)
 		Type.SHELL_OF_SHELLS:
 			_shell_of_shells(at, radius, dim)
+		Type.GHOST:
+			_ghost(at, radius, dim)
+		Type.THOUSAND_FLOWERS:
+			_thousand_flowers(at, radius, dim)
 	_show.shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
 
 
@@ -218,6 +222,75 @@ func _small_burst(at: Vector3, radius: float, color: Color) -> void:
 		_show._spawn(KIND, at, v, _show.now, randf_range(1.4, 1.8), color, randf_range(2.8, 3.6))
 	_show._flash(at, color, color, 0.6, 0.4, 0.6, 0.4)
 	_show.shell_burst.emit(0.5, 1.0 - at.z / 600.0)
+
+
+## The stars change colour, go dark and light up again in waves that run over the ball
+## from edge to edge, there and back.
+func _ghost(at: Vector3, radius: float, dim: float) -> void:
+	const KIND := Fireworks.Kind.GHOST
+	const STARS := 170
+	var pair := _contrasting_pair()
+	var colors: Array[Color] = [pair[0], pair[1], pair[0], pair[1]]
+	var axis := Vector2.from_angle(randf() * TAU)
+	var speed := radius * 1.05 * Fireworks.DRAG[KIND]
+	for i in STARS:
+		var direction := _show._sphere_direction(i, STARS)
+		var v := _away(at, direction * speed * randf_range(0.97, 1.03))
+		var phases := ghost_phases(0.5 + 0.5 * axis.dot(Vector2(direction.x, direction.y)))
+		var jitter := randf_range(-0.03, 0.03)
+		for j in phases.size():
+			var from := maxf(phases[j].x + jitter, 0.0)
+			var burning := phases[j].y + jitter - from
+			# Only the last time does it burn out by itself; otherwise it is cut off bright.
+			var life := burning if j == phases.size() - 1 else burning * 2.5
+			_spawn_until(KIND, _position(KIND, at, v, from), _velocity(KIND, v, from), _show.now + from,
+					burning, life, colors[j] * dim, 4.8)
+	_show._flash(at, pair[0], pair[0].lerp(pair[1], 0.4) * dim, 1.8)
+
+
+## When a star of the ghost shell is lit, as pairs of start and end. `place` runs from 0
+## at the edge where the first wave starts to 1 at the opposite one.
+static func ghost_phases(place: float) -> Array[Vector2]:
+	var there := 0.6 * place
+	var back := 0.6 * (1.0 - place)
+	return [
+		Vector2(0.0, 0.6 + there),
+		# The second colour follows the first one without a gap.
+		Vector2(0.6 + there, 1.25 + there),
+		Vector2(1.6 + there, 2.6 + back),
+		Vector2(2.95 + back, 4.1 + back),
+	]
+
+
+## Dozens of small flowers of every colour that open side by side almost at once.
+func _thousand_flowers(at: Vector3, radius: float, dim: float) -> void:
+	const SEED := Fireworks.Kind.EMBER
+	const PETAL := Fireworks.Kind.PEONY
+	const FLOWERS := 38
+	const PETALS := 24
+	var start := randf() * TAU
+	for i in FLOWERS:
+		# Evenly over a disc, so that the flowers hardly overlap.
+		var out := Vector2.from_angle(start + i * 2.399963) * sqrt((i + 0.5) / FLOWERS) * randf_range(0.94, 1.06)
+		var t := randf_range(0.7, 1.0)
+		var way := Vector3(out.x, out.y, randf_range(-0.25, 0.0)) * radius * 1.2
+		# Thrown so that each seed is in its place when it opens.
+		var v := way * Fireworks.DRAG[SEED] / (1.0 - exp(-Fireworks.DRAG[SEED] * t)) + _show._carry
+		_spawn_until(SEED, at, v, _show.now, t, t * 2.0, Fireworks.GOLD * 0.6 * dim, 1.6)
+		var spot := _position(SEED, at, v, t)
+		var color: Color = Fireworks.PALETTE[i % Fireworks.PALETTE.size()] * dim
+		var size := radius * randf_range(0.17, 0.22) * Fireworks.DRAG[PETAL]
+		for j in PETALS:
+			_show._spawn(PETAL, spot, _away(at, _show._sphere_direction(j, PETALS) * size) - _show._carry,
+					_show.now + t, randf_range(1.5, 2.1), color * 1.25, randf_range(3.0, 4.0))
+		_show._spawn(Fireworks.Kind.FLASH, spot, Vector3.ZERO, _show.now + t, 0.2, color.lerp(Color.WHITE, 0.6), 13.0)
+	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD * dim, 0.5, 0.5, 0.8, 0.6)
+	_show._later(0.75, func() -> void:
+		_show._flash(at, Color.BLACK, Color(1.0, 0.8, 0.85) * dim, 1.2, 0.9, 1.0, 0.0))
+	# A quick patter of small bangs.
+	for i in 6:
+		_show._later(0.7 + 0.055 * i, func() -> void: _show.shell_burst.emit(0.35, 1.0 - at.z / 600.0))
+	_show._later(0.85, _show.stars_crackled.emit)
 
 
 ## Two palette colours that are easy to tell apart.

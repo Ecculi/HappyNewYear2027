@@ -15,16 +15,23 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
   ja räjähtää siellä. Mitä nopeammin viivan piirtää, sitä kovempaa raketti lentää ja sitä
   pidemmälle räjähdyksen tähdet jatkavat lentosuuntaan.
+- Esityksen ensimmäinen raketti sytyttää tekstin: kipinät kiertävät kirjainten ääriviivat kuin
+  sytytyslankaa, ja teksti palaa hetken kultaisena. Sama toistuu parin minuutin välein ja
+  vuodenvaihteessa.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
 - Harvinaisempia numeroita ovat hopeinen vesiputous, joka valuu kirjainten yläreunasta,
   maapatteri, joka ampuu komeettoja viuhkana vasemmalta oikealle ja takaisin, perhoseksi
   tai lumihiutaleeksi räjähtävä raketti sekä hyrrä, joka sinkoaa kipinöitä ja sammuu hitaasti.
+- Laskuvarjosoihdut leijuvat hitaasti alas ja valaisevat savun ja kirjaimet. Roomalaiset
+  kynttilät heittävät ruudun alareunasta värillisiä palloja, jotka kimpoilevat kirjaimista.
 - Hyvin harvoin nousee suutari: se vain pihahtaa ja putoaa, mutta räjähtää sekunnin päästä
   jättimäisenä.
 - Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
-  risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus ja monipommi.
+  risteilijä, strobo, värinvaihtaja, kalaparvi, hevosenhäntä, Saturnus, monipommi,
+  aavepommi, jonka tähdet vaihtavat väriä, sammuvat ja syttyvät aaltona, sekä tuhat kukkaa,
+  jossa yhdestä raketista aukeaa kymmeniä pieniä palloja lähes yhtä aikaa.
 - Osasta raketeista jää savuvana, joka erottuu räjähdysten valossa ja hajoaa tuuleen.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
@@ -36,6 +43,10 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
   tehdyin numeroin, vanhan vuoden luku hajoaa keskiyöllä kipinöiksi ja kipinät
   kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus.
+- Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
+  raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
+  esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
+  tullut näkee viimeisimmän paikan kerran, jos vaihtumisesta on alle tunti.
 - Joka 12. minuutti (0, 12, 24, …) taivaalle nousee puna-vihreiden ja pinkki-oranssien
   rakettien sarja syvänsinistä taustaa vasten.
 - Joka viides minuutti taivaalla tapahtuu jotain: vuorotellen syttyvät hitaasti
@@ -56,8 +67,9 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
-ohjelman, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
-perhosen tai lumihiutaleen, hyrrän, suutarin ja joulupukin.
+ohjelman, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
+perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
+roomalaiset kynttilät, aavepommin, tuhat kukkaa ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
@@ -77,12 +89,15 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
-| `scripts/showpieces.gd` | Vesiputous, maapatteri, perhonen ja lumihiutale, hyrrä ja suutari |
+| `scripts/world_year.gd` | Uusivuosi maailmalla: paikat, lippujen värit ja tähtikirjaimet |
+| `scripts/showpieces.gd` | Vesiputous, maapatteri, perhonen ja lumihiutale, hyrrä, suutari, laskuvarjosoihdut ja roomalaiset kynttilät |
+| `scripts/text_fire.gd`, `shaders/text_fire.gdshader` | Syttyvä ja palava teksti |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/gifts.gd` | Reestä putoavat lahjat |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |
+| `shaders/text.gdshader` | Mustat kirjaimet ja soihtujen valo niiden pinnalla |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |
 | `tools/generate_sounds.py` | Luo äänitiedostot |
 | `moottori/` | Asetukset, joilla sivun kevyt pelimoottori käännetään |

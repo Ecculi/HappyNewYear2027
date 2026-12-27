@@ -12,18 +12,20 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 signal waterfall_lit
+signal text_lit
 signal wheel_lit(distance: float)
 signal rocket_fizzled
 signal giant_burst
+signal candle_popped
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, GHOST, FLARE, BALL }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.5, 1.2, 0.35]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 70.0, 54.0, 520.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.14, 0.5, 0.2]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -87,10 +89,12 @@ var _multimesh := MultiMesh.new()
 var _back_material := ShaderMaterial.new()
 var _front_material := ShaderMaterial.new()
 var _sky_material := ShaderMaterial.new()
+var _text_material := ShaderMaterial.new()
 var _sky := ColorRect.new()
 var _aurora := Aurora.new()
 var _snow := Snow.new()
 var _snow_cover := SnowCover.new()
+var _text_fire := TextFire.new(self)
 var _embers := Embers.new()
 var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
@@ -141,6 +145,7 @@ var _salvo := Salvo.new(self)
 var _corkscrew := Corkscrew.new(self)
 var _midnight := Midnight.new(self)
 var _showpieces := Showpieces.new(self)
+var _world := WorldYear.new(self)
 # Speed of the rocket that is bursting right now; its stars keep it.
 var _carry := Vector3.ZERO
 
@@ -183,6 +188,8 @@ func _ready() -> void:
 	if EMOJI not in ThemeDB.fallback_font.fallbacks:
 		ThemeDB.fallback_font.fallbacks = ThemeDB.fallback_font.fallbacks + [EMOJI] as Array[Font]
 	_text.font = font
+	_text.material = _text_material
+	_text_material.shader = preload("res://shaders/text.gdshader")
 	_mask_text.font = font
 	_mask_text.color = Color.WHITE
 	_mask_text.scale = Vector2.ONE * MASK_SCALE
@@ -204,6 +211,7 @@ func _ready() -> void:
 	_gifts.material = santa.light_material()
 	add_child(_text)
 	add_child(_snow_cover)
+	add_child(_text_fire)
 	add_child(_embers)
 	_add_star_layer(_front_material, 1.0)
 	add_child(_snow.front)
@@ -217,6 +225,7 @@ func start(message: String) -> void:
 	_message = message
 	_aurora.begin(clock.call())
 	_snow.begin(clock.call())
+	_text_fire.clear()
 	_embers.clear()
 	_snow_cover.clear()
 	_clear_stars()
@@ -233,6 +242,7 @@ func start(message: String) -> void:
 	_next_corkscrew = randi_range(3, 5)
 	_next_smile = randi_range(12, 16)
 	_showpieces.reset()
+	_world.reset()
 	_opening = now + OPENING_PAUSE
 	_next_launch = _opening
 	_minute = _current_minute()
@@ -248,6 +258,7 @@ func stop() -> void:
 	_text.visible = false
 	_aurora.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_snow.stop()
+	_text_fire.clear()
 	_embers.clear()
 	_snow_cover.clear()
 	_gifts.clear()
@@ -389,7 +400,11 @@ func _process(delta: float) -> void:
 		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		var pace := _midnight.pace(clock.call())
-		if _launch_count >= _next_heart:
+		if _launch_count == 0 and not _message.is_empty() and not _midnight.is_active(clock.call()):
+			# The first rocket sets the text on fire, which reveals it.
+			_launch_count = 1
+			_next_launch = now + _showpieces.launch(Showpieces.Piece.FIRE)
+		elif _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
 			_launch(_pick_heart_target(), Shape.HEART)
 			# Leave the sky to the heart for a moment.
@@ -409,7 +424,9 @@ func _process(delta: float) -> void:
 		else:
 			# The turn of the year has a program of its own.
 			var seconds_left := -1.0 if _midnight.is_active(clock.call()) else QUIET_FROM_SECOND - fposmod(clock.call(), 60.0)
-			var pause := _showpieces.launch_due(_launch_count, seconds_left)
+			var pause := _world.launch_due(_launch_count, seconds_left)
+			if pause == 0.0:
+				pause = _showpieces.launch_due(_launch_count, seconds_left)
 			if pause == 0.0:
 				_launch(_pick_target())
 				pause = 0.35 if randf() < 0.18 else randf_range(1.1, 2.3)
@@ -426,6 +443,7 @@ func _process(delta: float) -> void:
 	if running:
 		_snow.advance(clock.call())
 		_snow_cover.advance(minf(delta, 0.05), _snow.strength)
+		_text_fire.advance(minf(delta, 0.05), now)
 		_embers.advance(minf(delta, 0.05), now)
 	_update_lights()
 	santa.advance(minf(delta, 0.05))
@@ -470,6 +488,11 @@ func _check_minute() -> void:
 		else:
 			_burst_finale()
 			_next_launch = now + PAUSE_AFTER_FINALE
+			# In some countries the year changes at half past or a quarter to.
+			var place := WorldYear.place_at(clock.call(), time_zone)
+			if place:
+				_world.celebrate(place)
+				_next_launch = now + PAUSE_AFTER_HOUR
 		if Salvo.is_due(clock.call() + time_zone):
 			# After the show of the minute has faded, before the ordinary rockets.
 			_later(_next_launch - now, _salvo.launch)
@@ -497,6 +520,13 @@ func preview_midnight() -> void:
 		_midnight.preview(clock.call())
 
 
+## For testing: the next place where the year changes, right now.
+func preview_world() -> void:
+	if running and _rockets.size() < MAX_ROCKETS:
+		_world.launch_next()
+		_next_launch = now + WorldYear.PAUSE
+
+
 ## For testing: the salvo of every twelfth minute, right now.
 func preview_salvo() -> void:
 	if not running or not _volleys.is_empty():
@@ -517,7 +547,13 @@ func preview_smile() -> void:
 		_launch(_pick_heart_target(), Shape.SMILE)
 
 
-## For testing: a waterfall, a battery, a figure, a spinning sun or a dud, right now.
+## For testing: a rocket with this special shell, right now.
+func preview_shell(type: Shells.Type) -> void:
+	if running and _rockets.size() < MAX_ROCKETS:
+		_launch(_pick_heart_target(), Shape.NORMAL, func(at: Vector3) -> void: _shells.burst(type, at))
+
+
+## For testing: any of the rare pieces, right now.
 func preview_showpiece(piece: Showpieces.Piece) -> void:
 	if running and _rockets.size() < MAX_ROCKETS:
 		_showpieces.launch(piece)
@@ -606,17 +642,23 @@ func _burst_finale() -> void:
 
 
 ## The full hour: a shell that fills the sky, a ring of shells in the colours of the
-## rainbow around it, and at the end a clock face that shows the hour.
+## rainbow around it, and at the end a clock face that shows the hour. If the year
+## changes somewhere in the world, that place is celebrated instead.
 func _burst_hour() -> void:
-	_change_color(_burst_giant(), _pick_turn_color())
+	var stars := _burst_giant()
+	_next_launch = now + PAUSE_AFTER_HOUR
+	var place := WorldYear.place_at(clock.call(), time_zone)
+	if place:
+		_world.celebrate(place, stars)
+		return
+	_change_color(stars, _pick_turn_color())
 	var half := _view / _scale * 0.5
 	const SHELLS := 8
 	for i in SHELLS:
 		var angle := TAU * i / SHELLS - PI * 0.5
 		var spot := Vector3(cos(angle) * half.x * 0.72, sin(angle) * half.y * 0.62 - 40.0, -260.0 if i % 2 == 0 else 90.0)
-		_later(1.1 + 0.24 * i, _burst_hour_shell.bind(spot, float(i) / SHELLS))
+		_later(1.1 + 0.24 * i, _burst_hour_shell.bind(spot, Color.from_hsv(float(i) / SHELLS, 0.85, 1.0)))
 	_later(4.0, _burst_clock)
-	_next_launch = now + PAUSE_AFTER_HOUR
 
 
 ## The shell that fills the sky.
@@ -680,8 +722,7 @@ func _update_color_changes() -> void:
 		_multimesh.set_instance_color(index, Color(color, _multimesh.get_instance_color(index).a))
 
 
-func _burst_hour_shell(at: Vector3, hue: float) -> void:
-	var color := Color.from_hsv(hue, 0.85, 1.0)
+func _burst_hour_shell(at: Vector3, color: Color) -> void:
 	for i in 100:
 		var core := i % 4 == 0
 		_star(Kind.PEONY, at, _sphere_direction(i, 100) * 260.0 * DRAG[Kind.PEONY] * (0.45 if core else 1.0),
@@ -720,7 +761,7 @@ func _pick_target() -> Vector3:
 	# Without a text the shells spread over the area it could have filled.
 	var text_half := half * Vector2(0.86, 0.56) if _message.is_empty() else _text.bounds.size / _scale * 0.5
 	_launch_count += 1
-	# The first shell opens behind the middle of the text and reveals it.
+	# The first shell opens in the middle.
 	if _launch_count == 1:
 		return Vector3(0.0, -40.0, -300.0)
 	if randf() < 0.3:
@@ -1034,14 +1075,12 @@ func _burst_swirl(at: Vector3) -> void:
 func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0, reach := 1.0, ball := 1.0) -> void:
 	var in_front := at.z > 0.0
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color.lerp(Color.WHITE, 0.6) * 0.9, (26.0 if in_front else 46.0) * ball)
-	_lights.append({
+	_add_light({
 		time = now, position = at, color = light,
 		power = power * (0.55 if in_front else 1.0) * (0.6 if at.z < FAR_Z else 1.0), decay = decay,
 		# Distant light covers a smaller part of the sky.
 		reach = reach * minf(1.0, _perspective(at.z) * 1.25),
 	})
-	if _lights.size() > MAX_LIGHTS:
-		_lights.pop_front()
 
 
 func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> int:
@@ -1151,33 +1190,60 @@ func _is_letter(world: Vector2) -> bool:
 
 # --- Lights --------------------------------------------------------------------
 
+## A light flares up at once and fades with `decay`. One with a `velocity` burns evenly
+## for `burn` seconds instead, and sinks along the path of a flare.
+func _add_light(light: Dictionary) -> void:
+	_lights.append(light)
+	if _lights.size() <= MAX_LIGHTS:
+		return
+	# The oldest one gives way, but a flare that still burns must not go out at once.
+	for i in _lights.size():
+		if not _lights[i].has("burn"):
+			_lights.remove_at(i)
+			return
+	_lights.pop_front()
+
+
+func _light_level(light: Dictionary) -> float:
+	var age: float = now - light.time
+	if light.has("burn"):
+		return light.power * smoothstep(0.0, 0.5, age) * (1.0 - smoothstep(light.burn * 0.85, light.burn, age))
+	return light.power * minf(age / 0.05, 1.0) * exp(-age / light.decay)
+
+
 func _update_lights() -> void:
 	var positions := PackedVector4Array()
 	var colors := PackedVector4Array()
 	positions.resize(MAX_LIGHTS)
 	colors.resize(MAX_LIGHTS)
 	for i in range(_lights.size() - 1, -1, -1):
-		var light := _lights[i]
-		var age: float = now - light.time
-		var level: float = light.power * minf(age / 0.05, 1.0) * exp(-age / light.decay)
-		if age > 0.2 and level < 0.002:
+		if now - _lights[i].time > 0.2 and _light_level(_lights[i]) < 0.002:
 			_lights.remove_at(i)
 	for i in _lights.size():
 		var light := _lights[i]
 		var age: float = now - light.time
-		var level: float = light.power * minf(age / 0.05, 1.0) * exp(-age / light.decay)
+		var level := _light_level(light)
 		var at: Vector3 = light.position
-		var screen := _view * 0.5 + Vector2(at.x, at.y + 25.0 * age) * _scale * _perspective(at.z)
+		var radius := 680.0
+		var on_text := 0.0
+		if light.has("burn"):
+			at = Ballistics.position(at, light.velocity, DRAG[Kind.FLARE], GRAVITY[Kind.FLARE], age)
+			# In front of the letters it also lights their faces.
+			on_text = smoothstep(0.0, 60.0, at.z)
+		else:
+			at.y += 25.0 * age
+			radius += 110.0 * age
+		var screen := _to_screen(at)
 		var color: Color = light.color
-		positions[i] = Vector4(screen.x, screen.y, (680.0 + 110.0 * age) * _scale * light.reach, 0.0)
+		positions[i] = Vector4(screen.x, screen.y, radius * _scale * light.reach, on_text)
 		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)
 	_sky_material.set_shader_parameter("light_count", _lights.size())
-	for star_material: ShaderMaterial in [_back_material, _front_material]:
-		star_material.set_shader_parameter("light_pos", positions)
-		star_material.set_shader_parameter("light_color", colors)
-		star_material.set_shader_parameter("light_count", _lights.size())
+	for lit_material: ShaderMaterial in [_back_material, _front_material, _text_material]:
+		lit_material.set_shader_parameter("light_pos", positions)
+		lit_material.set_shader_parameter("light_color", colors)
+		lit_material.set_shader_parameter("light_count", _lights.size())
 	santa.set_lights(positions, colors, _lights.size())
 	_snow.set_lights(positions, colors, _lights.size())
 	_snow_cover.set_lights(positions, colors, _lights.size())
@@ -1345,6 +1411,8 @@ func _update_mask() -> void:
 	_showpieces.forget_edge()
 	_embers.set_mask(_mask, _mask_size, _scale * MASK_SCALE, 1.0 / MASK_SCALE)
 	_snow_cover.set_mask(_mask, _mask_size, _scale * MASK_SCALE)
+	if not _message.is_empty():
+		_text_fire.set_mask(_mask, _mask_size, 1.0 / MASK_SCALE, _showpieces.edge_middle(), _text.font_size)
 	# The picture is not needed any more; free its memory.
 	_mask_viewport.size = Vector2i(2, 2)
 

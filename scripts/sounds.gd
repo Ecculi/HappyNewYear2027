@@ -18,7 +18,9 @@ const CRACKLE := preload("res://audio/crackle.wav")
 const HIT := preload("res://audio/hit.wav")
 const WATERFALL := preload("res://audio/waterfall.wav")
 const WHEEL := preload("res://audio/wheel.wav")
+const FIRE := preload("res://audio/fire.wav")
 const FIZZLE := preload("res://audio/fizzle.wav")
+const POP := preload("res://audio/pop.wav")
 
 var muted := false:
 	set(value):
@@ -108,8 +110,17 @@ func wheel(distance: float) -> void:
 	_play(WHEEL, -17.0 - 4.0 * (distance - 1.0), 1.0)
 
 
+func fire() -> void:
+	_play(FIRE, -16.0, 1.0)
+
+
 func fizzle() -> void:
 	_play(FIZZLE, -15.0, randf_range(0.95, 1.05))
+
+
+## A ball leaves the tube of a Roman candle.
+func candle() -> void:
+	_play(POP, -17.0, randf_range(0.88, 1.14))
 
 
 func crackle() -> void:

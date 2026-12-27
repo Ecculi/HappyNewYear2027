@@ -133,7 +133,24 @@ func _init() -> void:
 	_check("edge stays on the letters", edge[0].x >= -300.0 and edge[-1].x <= 300.0)
 	for figure: Array in [Showpieces.butterfly(Color.RED, Color.BLUE), Showpieces.snowflake(Color.BLUE)]:
 		_check("figure fits", figure.all(func(star: Dictionary) -> bool: return star.at.length() < 1.1))
+	# Balls bounce off the letters: up from the top, down from below, not in the open.
+	_check("nothing to bounce off", pieces._way_out(Vector2(0.0, -200.0)) == Vector2.ZERO)
+	_check("on top of a letter", pieces._way_out(Vector2(100.0, -4.0)).dot(Vector2.UP) > 0.9)
+	_check("under a letter", pieces._way_out(Vector2(100.0, 104.0)).dot(Vector2.DOWN) > 0.9)
+	var bounced := Showpieces.bounce(Vector3(100.0, 200.0, 0.0), Vector2.UP)
+	_check("bounce", bounced.x > 80.0 and bounced.x < 100.0 and bounced.y < -100.0 and bounced.y > -200.0)
+	# A burning flare keeps its light when the sky gets crowded.
+	poured._add_light({time = 0.0, burn = 9.0, power = 1.0})
+	for i in 30:
+		poured._add_light({time = 0.0, decay = 1.0, power = 1.0})
+	_check("the flare stays lit", poured._lights.size() == Fireworks.MAX_LIGHTS and poured._lights[0].has("burn"))
 	poured.free()
+
+	# A star of the ghost shell is never lit twice at the same time.
+	for i in 11:
+		var phases := Shells.ghost_phases(i / 10.0)
+		for j in phases.size():
+			_check("ghost phase", phases[j].y - phases[j].x > 0.3 and (j == 0 or phases[j].x >= phases[j - 1].y))
 
 	# The stars of the big shell all turn into one colour, a new one every time.
 	var big := Fireworks.new()
@@ -214,6 +231,47 @@ func _init() -> void:
 		embers.advance(1.0 / 60.0, time)
 	_check("sparks burn out", embers.resting == 0 and embers._free.size() == Embers.COUNT)
 	embers.free()
+
+	# The outlines of a frame: one around it and one around its hole.
+	var frame := PackedByteArray()
+	frame.resize(40 * 30)
+	for y in range(5, 25):
+		for x in range(5, 35):
+			if x < 10 or x >= 30 or y < 10 or y >= 20:
+				frame[y * 40 + x] = 255
+	var visited := PackedByteArray()
+	visited.resize(frame.size())
+	var outer := TextFire.trace(frame, Vector2i(40, 30), Vector2i(12, 4), visited)
+	var hole := TextFire.trace(frame, Vector2i(40, 30), Vector2i(12, 19), visited)
+	_check("outer outline: %d" % outer.size(), outer.size() == 100)
+	_check("outline of the hole: %d" % hole.size(), hole.size() == 60)
+	_check("an outline is found once", TextFire.trace(frame, Vector2i(40, 30), Vector2i(20, 4), visited).is_empty())
+	var even := TextFire.resample(outer, 2.0)
+	var widest_gap := 0.0
+	for i in even.size():
+		widest_gap = maxf(widest_gap, even[i].distance_to(even[(i + 1) % even.size()]))
+	_check("even points: %d, gap %.2f" % [even.size(), widest_gap], even.size() > 40 and widest_gap < 2.01)
+
+	# Around the world: every place once, at its own midnight, and only then.
+	var new_year := Midnight.start_of(2027)
+	var helsinki := 7200.0
+	var seen := PackedStringArray()
+	for quarter in range(-15 * 4, 13 * 4):
+		var place := WorldYear.place_at(new_year + quarter * 900.0 + 0.02, helsinki)
+		if place:
+			seen.append(place.name)
+			_check("time of " + place.name, is_equal_approx(place.offset * 4.0, -quarter))
+	_check("places: %d" % seen.size(), seen.size() == WorldYear.PLACES.size() - 1 and "HELSINKI" not in seen)
+	_check("not on other days", WorldYear.place_at(new_year - 9 * 3600.0 - 86400.0 + 0.02, helsinki).is_empty()
+			and WorldYear.place_at(new_year - 9 * 3600.0 + 60.0, helsinki).is_empty())
+	_check("a late viewer sees Tokyo", WorldYear._latest(new_year - 9 * 3600.0 + 1800.0, helsinki, 3600.0).get("name") == "TOKYO")
+	_check("nothing old after midnight", WorldYear._latest(new_year - helsinki + 1800.0, helsinki, 3600.0).is_empty())
+	for place in WorldYear.PLACES:
+		for letter: String in place.name:
+			var points := Midnight.sample(WorldYear.strokes(letter), Vector2.ZERO, 100.0, 7.0)
+			var reach := WorldYear.advance_of(letter) * 50.0
+			_check("letter " + letter, letter == " " or points.size() > 10
+					and Array(points).all(func(p: Vector2) -> bool: return absf(p.x) < reach and absf(p.y) < 51.0))
 
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)

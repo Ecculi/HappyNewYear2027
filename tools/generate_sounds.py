@@ -158,6 +158,38 @@ def fizzle(seconds=0.9):
     return out
 
 
+def fire(seconds=9.5):
+    """A fuse that hisses around the letters, then a crackling fire that dies down."""
+    out, a, b, low, snap = [], 0.0, 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        noise = random.uniform(-1, 1)
+        a += 0.55 * (noise - a)
+        b += 0.12 * (a - b)
+        low += 0.02 * (noise - low)
+        fuse = min(t / 0.05, 1.0) * (1 - min(t / 3.6, 1.0)) ** 0.7
+        burning = min(t / 2.0, 1.0) * min((seconds - t) / 3.5, 1.0) ** 1.5
+        if random.random() < 0.0007 * burning:
+            snap = random.uniform(0.6, 2.5)
+        snap *= 0.988
+        sputter = 0.75 + 0.25 * math.sin(2 * math.pi * 17 * t + 3 * math.sin(5 * t))
+        out.append((a - b) * (0.8 * fuse * sputter + 0.1 * burning + snap * burning) + 1.8 * low * burning)
+    return out
+
+
+def pop(seconds=0.5):
+    """A ball leaves the tube of a Roman candle: a hollow thump and a short whoosh."""
+    out, a, b, phase = [], 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        phase += 2 * math.pi * (150 + 170 * math.exp(-t * 30)) / RATE
+        a += 0.3 * (random.uniform(-1, 1) - a)
+        b += 0.05 * (a - b)
+        thump = math.sin(phase) * min(t / 0.002, 1.0) * math.exp(-t * 26)
+        out.append(thump + (a - b) * 0.9 * min(t / 0.01, 1.0) * math.exp(-t * 11))
+    return out
+
+
 def clicks(seconds, count, decay, spread):
     out = [0.0] * int(RATE * seconds)
     for _ in range(count):
@@ -187,3 +219,5 @@ save("spiral.wav", spiral())
 save("waterfall.wav", waterfall())
 save("wheel.wav", wheel())
 save("fizzle.wav", fizzle())
+save("fire.wav", fire())
+save("pop.wav", pop())

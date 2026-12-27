@@ -1,9 +1,10 @@
 class_name Showpieces
 extends RefCounted
 ## Rare rockets that get the sky to themselves for a moment: a waterfall of sparks
-## from the letters, a battery on the ground, figures, a spinning sun and a dud.
+## from the letters, a battery on the ground, figures, a spinning sun, a dud, a rocket
+## that sets the text on fire, flares on parachutes and Roman candles.
 
-enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD }
+enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD, FIRE, FLARES, CANDLES }
 
 ## `first` and `every` are counted in ordinary rockets, `pause` is the time until the
 ## next one, and `room` the time that must be left before the sky falls silent.
@@ -14,6 +15,10 @@ const PLAN: Array[Dictionary] = [
 	{first = Vector2i(18, 24), every = Vector2i(22, 30), pause = 5.0, room = 5.0},
 	# Minutes apart, so that hardly anyone knows to expect it.
 	{first = Vector2i(30, 200), every = Vector2i(120, 260), pause = 6.5, room = 4.0},
+	# The show has already opened with one.
+	{first = Vector2i(38, 50), every = Vector2i(45, 65), pause = 6.0, room = 9.0},
+	{first = Vector2i(22, 28), every = Vector2i(24, 32), pause = 8.0, room = 14.0},
+	{first = Vector2i(3, 8), every = Vector2i(20, 28), pause = 6.5, room = 9.0},
 ]
 const SILVER := Color(0.86, 0.92, 1.0)
 
@@ -26,6 +31,17 @@ const EDGE_COLUMNS := 160
 
 const WHEEL_SECONDS := 5.5
 const DUD_SECONDS := 1.0
+
+const FLARE_SECONDS := 11.0
+
+const BALL_SECONDS := 4.6
+# In world units: the ball touches a letter at this distance from its middle.
+const BALL_RADIUS := 7.0
+# How much of its speed towards the letter a ball keeps in a bounce, and along it.
+const BALL_BOUNCE := 0.62
+const BALL_GLIDE := 0.93
+# Slower than this, a ball goes out where it is.
+const BALL_REST_SPEED := 75.0
 
 var _show: Fireworks
 var _due := PackedInt32Array()
@@ -53,14 +69,16 @@ func forget_edge() -> void:
 ## Launches a piece whose turn has come. Returns the pause after it, or 0 if there was none.
 func launch_due(count: int, seconds_left: float) -> float:
 	for i in PLAN.size():
+		if i == Piece.FIRE and _show._message.is_empty():
+			continue
 		if count >= _due[i] and seconds_left >= PLAN[i].room:
 			_due[i] = count + randi_range(PLAN[i].every.x, PLAN[i].every.y)
-			launch(i as Piece)
-			return PLAN[i].pause
+			return launch(i as Piece)
 	return 0.0
 
 
-func launch(piece: Piece) -> void:
+## Returns the pause after it.
+func launch(piece: Piece) -> float:
 	match piece:
 		Piece.WATERFALL:
 			_launch_waterfall()
@@ -72,6 +90,15 @@ func launch(piece: Piece) -> void:
 			_show._launch(_high_target(0.5), Fireworks.Shape.NORMAL, _spin_wheel)
 		Piece.DUD:
 			_show._launch(_high_target(0.6), Fireworks.Shape.NORMAL, _fizzle)
+		Piece.FLARES:
+			var target := _high_target(0.66)
+			target.z = -60.0
+			_show._launch(target, Fireworks.Shape.NORMAL, _drop_flares)
+		Piece.CANDLES:
+			_light_candles()
+		Piece.FIRE:
+			_launch_fire()
+	return PLAN[piece].pause
 
 
 func _half_view() -> Vector2:
@@ -88,12 +115,18 @@ func _high_target(height: float) -> Vector3:
 
 ## A rocket flies to the upper edge of the text and sets it on fire.
 func _launch_waterfall() -> void:
+	var middle := edge_middle()
+	_show._launch(Vector3(middle.x, middle.y, -6.0), Fireworks.Shape.NORMAL, _light_waterfall)
+
+
+## The point of the upper edge that is nearest to the middle of the screen.
+func edge_middle() -> Vector2:
 	var edge := _find_edge()
 	var middle := edge[0]
 	for point in edge:
 		if absf(point.x) < absf(middle.x):
 			middle = point
-	_show._launch(Vector3(middle.x, middle.y, -6.0), Fireworks.Shape.NORMAL, _light_waterfall)
+	return middle
 
 
 func _light_waterfall(at: Vector3) -> void:
@@ -106,9 +139,7 @@ func _light_waterfall(at: Vector3) -> void:
 
 
 func _glow(at: Vector3, color: Color) -> void:
-	_show._lights.append({time = _show.now, position = at, color = color, power = 0.55, decay = 2.2, reach = 1.6})
-	if _show._lights.size() > Fireworks.MAX_LIGHTS:
-		_show._lights.pop_front()
+	_show._add_light({time = _show.now, position = at, color = color, power = 0.55, decay = 2.2, reach = 1.6})
 
 
 ## The sparks of one step. Most of them fall behind the letters, which stay readable
@@ -163,6 +194,24 @@ func _upper_edge() -> PackedVector2Array:
 		for i in EDGE_COLUMNS:
 			result.append(Vector2(lerpf(-0.8, 0.8, i / (EDGE_COLUMNS - 1.0)) * half.x, -half.y * 0.4))
 	return result
+
+
+# --- Burning text ------------------------------------------------------------------
+
+## A rocket hits the letters, and the fire spreads from there; see TextFire.
+func _launch_fire() -> void:
+	if _show._message.is_empty():
+		return
+	var middle := edge_middle()
+	_show._launch(Vector3(middle.x, middle.y, -6.0), Fireworks.Shape.NORMAL, _light_text)
+
+
+func _light_text(at: Vector3) -> void:
+	_show._text_fire.ignite(_show.now)
+	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD, 0.8, 0.5)
+	for delay: float in [1.2, 3.0, 5.0]:
+		_show._later(delay, _glow.bind(Vector3(0.0, 0.0, -150.0), Fireworks.GOLD * 0.6))
+	_show.text_lit.emit()
 
 
 # --- Battery on the ground ---------------------------------------------------------
@@ -342,3 +391,140 @@ func _burst_giant(at: Vector3) -> void:
 	_show._flash(at, colors[0], colors[0].lerp(colors[1], 0.3), 2.6, 1.9, 1.9)
 	_show._spawn(Fireworks.Kind.FLASH, at, Vector3.ZERO, _show.now, 0.8, Color(1.0, 0.95, 0.85), 150.0)
 	_show.giant_burst.emit()
+
+
+# --- Flares on parachutes ------------------------------------------------------------
+
+## Bright lights that sink slowly. Those in front of the text light the letters, those
+## behind it show them as silhouettes, and all of them light their own smoke.
+func _drop_flares(at: Vector3) -> void:
+	const KIND := Fireworks.Kind.FLARE
+	const FLARES := 4
+	var k := Fireworks.DRAG[KIND]
+	var g := Fireworks.GRAVITY[KIND]
+	var color: Color = [Color(1.0, 0.93, 0.8), Color(1.0, 0.78, 0.5), Color(1.0, 0.36, 0.28), Color(0.6, 1.0, 0.7)].pick_random()
+	var width := minf(_half_view().x * 0.62, 480.0)
+	var first := randi() % 2
+	for i in FLARES:
+		# Side by side, by turns in front of the text and behind it.
+		var way := Vector3(lerpf(-width, width, i / (FLARES - 1.0)) + randf_range(-40.0, 40.0), randf_range(-70.0, 50.0),
+				(150.0 if (i + first) % 2 == 0 else -170.0) - at.z)
+		way.x -= at.x * 0.5
+		var v := way * k
+		var burn := FLARE_SECONDS * randf_range(0.88, 1.0)
+		_show._spawn(KIND, at, v, _show.now, burn, color.lerp(Color.WHITE, 0.35) * 1.5, 9.0)
+		_show._add_light({time = _show.now, position = at, velocity = v, burn = burn, color = color, power = 0.42, reach = 0.62})
+		for j in int(burn * 5.0):
+			var t := (j + randf()) / 5.0
+			var spot := Ballistics.position(at, v, k, g, t)
+			_show._smoke(spot, Vector3.ZERO, _show.now + t, 1.5)
+			# Burning drops fall off the flare.
+			_show._spawn(Fireworks.Kind.DRIP, spot, _show._random_direction() * 22.0, _show.now + t,
+					randf_range(0.4, 0.9), color.lerp(Fireworks.GOLD, 0.5) * 0.8, randf_range(1.2, 2.0))
+	_show._flash(at, color, color, 0.8, 0.6)
+	_show.shell_burst.emit(0.6, 1.0 - at.z / 600.0)
+
+
+# --- Roman candles -------------------------------------------------------------------
+
+## Tubes at the lower edge toss up balls one after another. The balls fly in the plane
+## of the text and bounce off the letters.
+func _light_candles() -> void:
+	const SHOTS := 20
+	const TUBES: Array[float] = [-0.94, 0.94, -0.5, 0.5, 0.0]
+	var colors := Fireworks.PALETTE.duplicate()
+	colors.shuffle()
+	for i in SHOTS:
+		var color: Color = colors[i % colors.size()]
+		_show._later(0.23 * i, _toss_ball.bind(TUBES[i % TUBES.size()], color))
+		if i % 5 == 0:
+			_show._later(0.23 * i, _glow.bind(Vector3(0.0, _half_view().y * 0.7, -100.0), color))
+
+
+## `place` runs from -1 (left edge) to 1 (right edge).
+func _toss_ball(place: float, color: Color) -> void:
+	const KIND := Fireworks.Kind.BALL
+	var half := _half_view()
+	var from := Vector3(place * half.x, half.y + 12.0, 2.0)
+	# Aimed over the text, at the top of the letters. Many a ball hits them from below.
+	var edge := _find_edge()
+	var aim := edge[randi() % edge.size()]
+	for i in 2:
+		var other := edge[randi() % edge.size()]
+		if absf(other.x - from.x) < absf(aim.x - from.x):
+			aim = other
+	var v := Ballistics.velocity_to_reach(from, Vector3(aim.x, aim.y, from.z),
+			Fireworks.DRAG[KIND], Fireworks.GRAVITY[KIND], randf_range(2.2, 2.5))
+	for i in 14:
+		_show._spawn(Fireworks.Kind.EMBER, from, v * randf_range(0.1, 0.5) + _show._random_direction() * 60.0,
+				_show.now, randf_range(0.3, 0.8), Fireworks.GOLD, randf_range(1.3, 2.2))
+	_show.candle_popped.emit()
+	_fly_ball(from, v, _show.now, BALL_SECONDS, color)
+
+
+## Flies until the next letter in the way. The bounce is worked out when it happens.
+func _fly_ball(from: Vector3, v: Vector3, birth: float, burn: float, color: Color) -> void:
+	const KIND := Fireworks.Kind.BALL
+	var k := Fireworks.DRAG[KIND]
+	var g := Fireworks.GRAVITY[KIND]
+	var floor_y := _half_view().y + 80.0
+	var at := from
+	var speed := v
+	var t := 0.0
+	var normal := Vector2.ZERO
+	while t < burn and at.y < floor_y:
+		# A few units at a time, so that no letter is jumped over.
+		var next_t := t + 4.0 / maxf(speed.length(), 100.0)
+		var next := Ballistics.position(from, v, k, g, next_t)
+		var way_out := _way_out(Vector2(next.x, next.y))
+		if way_out.x * speed.x + way_out.y * speed.y < 0.0:
+			normal = way_out
+			break
+		at = next
+		t = next_t
+		speed = Ballistics.velocity(v, k, g, t)
+	var index := _show._spawn(KIND, from, v, birth, burn, color.lerp(Color.WHITE, 0.1) * 1.4, 8.0)
+	_show._end[index] = minf(t, burn)
+	_show._write_motion(index)
+	if normal != Vector2.ZERO:
+		var hit := birth + t
+		_show._later(hit - _show.now, _bounce_ball.bind(at, bounce(speed, normal), hit, burn - t, color))
+
+
+static func bounce(v: Vector3, normal: Vector2) -> Vector3:
+	var flat := Vector2(v.x, v.y)
+	var inward := normal * flat.dot(normal)
+	flat = (flat - inward) * BALL_GLIDE - inward * BALL_BOUNCE
+	return Vector3(flat.x, flat.y, 0.0)
+
+
+func _bounce_ball(at: Vector3, v: Vector3, birth: float, burn: float, color: Color) -> void:
+	var speed := v.length()
+	if speed > 130.0:
+		_show.text_hit.emit()
+		_show._spawn(Fireworks.Kind.FLASH, at, Vector3.ZERO, _show.now, 0.2, color.lerp(Color.WHITE, 0.5), 9.0)
+		for i in 6:
+			_show._spawn(Fireworks.Kind.FRAGMENT, at, v * 0.4 + _show._random_direction() * randf_range(60.0, 190.0),
+					_show.now, randf_range(0.4, 0.9), color.lerp(Color.WHITE, 0.3), randf_range(1.4, 2.2))
+	if speed < BALL_REST_SPEED or burn < 0.1:
+		# What is left of it stays glowing on the letters.
+		for i in 3:
+			_show._embers.add(Vector2(at.x, at.y), Vector2(v.x, v.y) + Vector2(randf_range(-30.0, 30.0), -20.0),
+					color, randf_range(1.6, 2.4), _show.now)
+		return
+	_fly_ball(at, v, birth, burn, color)
+
+
+## The direction away from the letters that a ball at this place touches, or zero.
+func _way_out(at: Vector2) -> Vector2:
+	const SAMPLES := 12
+	var sum := Vector2.ZERO
+	var touching := _show._is_letter(at)
+	for i in SAMPLES:
+		var out := Vector2.from_angle(TAU * i / SAMPLES)
+		if _show._is_letter(at + out * BALL_RADIUS):
+			touching = true
+			sum -= out
+	if not touching:
+		return Vector2.ZERO
+	return sum.normalized() if sum.length_squared() > 0.01 else Vector2.UP
