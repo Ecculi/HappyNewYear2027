@@ -46,19 +46,32 @@ const FONT := Fireworks.EMOJI
 const FONT_SIZE := 80
 const WHITE := Color(1.0, 0.95, 0.85)
 # Measures in heights of an emoji, from the lower edge of the canopy.
-const CANOPY := Vector2(0.72, 0.62)
-const GORES := 6
-const LINES := 0.85
+const CANOPY := Vector2(0.72, 0.6)
+const LINES := 0.95
+# The canopy is a dome of cloth panels. Each of them bulges between its seams.
+const GORES := 12
+const COLUMNS := GORES * 3
+const RINGS := 7
+# The dome reaches a little past its widest place, where the hem draws in.
+const HEM_ANGLE := 1.78
+# How much of the inside is seen: more of it high up in the sky.
+const VIEW_FROM := 0.3
+const VIEW_TO := 0.08
 const TOP := CANOPY.y
 const BOTTOM := LINES + 1.2
 
 var _show: Fireworks
 # Those on their way down: {emoji, color, column, birth, phase}.
 var _falling: Array[Dictionary] = []
+# The points of the dome around its middle, ring by ring from the top, +z towards the viewer.
+var _dome := PackedVector3Array()
+var _far_faces := PackedInt32Array()
+var _near_faces := PackedInt32Array()
 
 
 func _init(show: Fireworks) -> void:
 	_show = show
+	_build_dome()
 
 
 ## Four different ones in a random order.
@@ -95,7 +108,8 @@ func launch() -> void:
 	colors.shuffle()
 	for i in COUNT:
 		_falling.append({emoji = lots[i], color = colors[i], column = i,
-				birth = _show.now + STAGGER * order[i], phase = randf() * TAU})
+				birth = _show.now + STAGGER * order[i], phase = randf() * TAU,
+				cloth = _dye(colors[i])})
 	queue_redraw()
 
 
@@ -136,7 +150,7 @@ func hit(at: Vector2, reach: float, prey := {}) -> bool:
 		others.append(one.emoji)
 	# The one that was shot is still among them, so it does not come back at once.
 	_falling[closest] = {emoji = draw_another(others), color = shot.color, column = shot.column,
-			birth = _show.now + NEW_DELAY, phase = randf() * TAU}
+			birth = _show.now + NEW_DELAY, phase = randf() * TAU, cloth = shot.cloth}
 	return true
 
 
@@ -194,8 +208,11 @@ func _draw() -> void:
 		var at := place(one.column, age, half) + Vector2(swing * size * 0.1, 0.0)
 		var hung := Transform2D(swing * 0.13, Vector2.ONE * size * _show._scale, 0.0, _show._view * 0.5 + at * _show._scale)
 		draw_set_transform_matrix(hung)
-		_draw_parachute(one.color)
-		draw_set_transform_matrix(hung * Transform2D(0.0, Vector2.ONE / FONT_SIZE, 0.0, Vector2(0.0, LINES + 0.5)))
+		_draw_parachute(one.cloth, age, one.phase)
+		# The emoji hangs loose and follows the swing a little late.
+		var lag := 0.07 * sin(age * 1.5 + one.phase - 0.9)
+		draw_set_transform_matrix(hung * Transform2D(lag, Vector2(0.0, LINES))
+				* Transform2D(0.0, Vector2.ONE / FONT_SIZE, 0.0, Vector2(0.0, 0.5)))
 		var width := FONT.get_string_size(one.emoji, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 		var baseline := (FONT.get_ascent(FONT_SIZE) - FONT.get_descent(FONT_SIZE)) * 0.5
 		draw_string(FONT, Vector2(-width * 0.5, baseline), one.emoji, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE,
@@ -203,32 +220,102 @@ func _draw() -> void:
 
 
 ## In heights of an emoji, with the middle of the lower edge of the canopy at the origin.
-func _draw_parachute(color: Color) -> void:
-	for i in GORES + 1:
-		var edge := _seam(i) * CANOPY.x
-		draw_line(Vector2(edge, 0.0), Vector2(edge * 0.12, LINES), Color(0.75, 0.75, 0.8, 0.7), 0.018, true)
-	const STEPS := 8
+## `cloth` has the colours of the points: first those of the outside, then of the inside.
+func _draw_parachute(cloth: Array[PackedColorArray], age: float, phase: float) -> void:
+	# The air makes the canopy breathe.
+	var breath := 0.025 * sin(age * 3.7 + phase)
+	var view := lerpf(VIEW_FROM, VIEW_TO, clampf(age / FALL_SECONDS, 0.0, 1.0))
+	var points := PackedVector2Array()
+	points.resize(_dome.size())
+	for i in _dome.size():
+		var p := _dome[i]
+		# Seen from below, what is near appears higher.
+		points[i] = Vector2(p.x * (1.0 + breath), p.y * (1.0 - breath) - p.z * view)
+	var hem := COLUMNS * RINGS
+	_draw_lines(points, hem, false)
+	var item := get_canvas_item()
+	RenderingServer.canvas_item_add_triangle_array(item, _far_faces, points, cloth[1])
+	RenderingServer.canvas_item_add_triangle_array(item, _near_faces, points, cloth[0])
+	# Soft edges: over the top from side to side, and the seam around the hem.
+	var outline := PackedVector2Array()
+	var shades := PackedColorArray()
+	# The swelling cloth next to the outermost seams reaches the farthest.
+	for ring in range(RINGS, 0, -1):
+		outline.append(points[ring * COLUMNS + COLUMNS / 2 - 1])
+		shades.append(cloth[0][ring * COLUMNS + COLUMNS / 2 - 1])
+	for ring in RINGS + 1:
+		outline.append(points[ring * COLUMNS + 1])
+		shades.append(cloth[0][ring * COLUMNS + 1])
+	draw_polyline_colors(outline, shades, 0.022, true)
+	for inside: int in [1, 0]:
+		var edge := PackedVector2Array()
+		var tint := PackedColorArray()
+		for i in COLUMNS / 2 + 1:
+			var at := hem + (i + inside * COLUMNS / 2) % COLUMNS
+			edge.append(points[at])
+			tint.append(cloth[inside][at].darkened(0.25))
+		draw_polyline_colors(edge, tint, 0.016, true)
+	_draw_lines(points, hem, true)
+	# Two straps carry the emoji.
+	for side: float in [-1.0, 1.0]:
+		draw_line(Vector2(side * 0.055, LINES - 0.16), Vector2(side * 0.03, LINES + 0.03), Color(0.5, 0.47, 0.42), 0.026, true)
+
+
+## The cords from the seams of the hem to the straps, on the near or on the far side.
+func _draw_lines(points: PackedVector2Array, hem: int, near: bool) -> void:
 	for i in GORES:
-		var left := _seam(i)
-		var right := _seam(i + 1)
-		# Down along one seam, along the hollow lower edge and up along the other seam.
-		var gore := PackedVector2Array()
-		for j in STEPS + 1:
-			gore.append(_canopy(left, float(j) / STEPS))
-		gore.append(Vector2((left + right) * 0.5 * CANOPY.x, -0.05))
-		for j in range(STEPS, 0, -1):
-			gore.append(_canopy(right, float(j) / STEPS))
-		var shade := 0.95 - 0.35 * absf(left + right) * 0.5
-		var cloth := color if i % 2 == 0 else WHITE
-		draw_colored_polygon(gore, Color(cloth.r * shade, cloth.g * shade, cloth.b * shade))
+		var column := i * 3
+		if (column <= COLUMNS / 2) != near:
+			continue
+		var from := points[hem + column]
+		var strap := Vector2(0.055 if from.x > 0.0 else -0.055, LINES - 0.16)
+		draw_line(from, strap, Color(0.82, 0.8, 0.74, 0.6 if near else 0.3), 0.01, true)
 
 
-## Where a seam meets the lower edge, from -1 to 1: closer together towards the sides.
-static func _seam(i: int) -> float:
-	return sin((float(i) / GORES - 0.5) * PI)
+func _build_dome() -> void:
+	for ring in RINGS + 1:
+		var angle := HEM_ANGLE * ring / RINGS
+		for column in COLUMNS:
+			var turn := TAU * column / COLUMNS
+			# The seams are drawn in and the cloth between them swells, most of all at the hem.
+			var swell := 1.0 - (0.07 * float(ring) / RINGS if column % 3 == 0 else 0.0)
+			var radius := sin(angle) * CANOPY.x * swell
+			# Between the cords the hem arches up.
+			var lift := 0.05 * pow(float(ring) / RINGS, 4.0) if column % 3 != 0 else 0.0
+			_dome.append(Vector3(cos(turn) * radius, -cos(angle) * CANOPY.y - lift, sin(turn) * radius))
+	for ring in RINGS:
+		for column in COLUMNS:
+			var next := (column + 1) % COLUMNS
+			var a := ring * COLUMNS + column
+			var b := ring * COLUMNS + next
+			var quad := PackedInt32Array([a, b, b + COLUMNS, a, b + COLUMNS, a + COLUMNS])
+			if column < COLUMNS / 2:
+				_near_faces.append_array(quad)
+			else:
+				_far_faces.append_array(quad)
 
 
-## A point of a seam, from the top of the canopy (0) to its lower edge (1).
-static func _canopy(seam: float, along: float) -> Vector2:
-	var angle := along * PI * 0.5
-	return Vector2(seam * sin(angle) * CANOPY.x, -cos(angle) * CANOPY.y)
+## The colours of the outside and of the inside at every point of the dome: coloured and
+## white panels, lit softly from the upper left.
+func _dye(color: Color) -> Array[PackedColorArray]:
+	var outside := PackedColorArray()
+	var inside := PackedColorArray()
+	# Nylon is duller than a burning star.
+	var grey := color.get_luminance()
+	var nylon := color.lerp(Color(grey, grey, grey), 0.25)
+	var light := Vector3(-0.5, -0.65, 0.57).normalized()
+	for ring in RINGS + 1:
+		var angle := HEM_ANGLE * ring / RINGS
+		for column in COLUMNS:
+			var turn := TAU * column / COLUMNS
+			var normal := Vector3(cos(turn) * sin(angle), -cos(angle), sin(turn) * sin(angle))
+			var panel := nylon if (column / 3) % 2 == 0 else Color(0.86, 0.84, 0.78)
+			if column % 3 == 0:
+				# A seam between two panels.
+				panel = nylon.lerp(Color(0.86, 0.84, 0.78), 0.5).darkened(0.35)
+			# Some light always comes through the thin cloth.
+			var bright := 0.26 + 0.74 * maxf(normal.dot(light), 0.0)
+			outside.append(Color(panel.r * bright, panel.g * bright, panel.b * bright))
+			var dim := 0.16 + 0.2 * float(ring) / RINGS
+			inside.append(Color(panel.r * dim, panel.g * dim, panel.b * dim))
+	return [outside, inside]

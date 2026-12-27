@@ -219,6 +219,7 @@ func _ready() -> void:
 	add_child(_text_fire)
 	add_child(_embers)
 	add_child(_fortunes)
+	_fortunes.material = santa.light_material()
 	_add_star_layer(_front_material, 1.0)
 	add_child(_snow.front)
 
