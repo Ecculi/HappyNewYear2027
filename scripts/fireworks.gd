@@ -25,9 +25,13 @@ enum Flight { RISE, DRAWN, SPIRAL }
 
 const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6]
 const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
+const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
 
 const CAMERA_DISTANCE := 1400.0
+# A star that has come this much closer to the viewer than its burst looks e times brighter.
+const DEPTH_LIGHT := 340.0
+# Room left between the text and the stars that must not reach it.
+const TEXT_GAP := 15.0
 const POOL_SIZE := 10048
 # Slots are handed out in blocks, so that only the used start of the pool is drawn.
 const BLOCK_SIZE := 64
@@ -697,6 +701,7 @@ func _burst_finale() -> void:
 	for i in 140:
 		stars.append(_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 140) * radius * 0.7 * DRAG[Kind.PEONY],
 				2.6, colors[1], 1.3))
+	_burst_smoke(at, radius, 0.3)
 	_flash(at, GOLD, GOLD.lerp(colors[0], 0.3), 2.4, 1.9, 1.7)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.7, Color(1.0, 0.95, 0.85), 130.0)
 	_change_color(stars, turn)
@@ -743,6 +748,7 @@ func _burst_giant() -> PackedInt32Array:
 	for i in 170:
 		stars.append(_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 170) * radius * 0.55 * DRAG[Kind.PEONY],
 				2.8, Color.from_hsv(randf(), 0.7, 1.0), 1.4))
+	_burst_smoke(at, radius, 0.3)
 	_flash(at, GOLD, GOLD, 3.2, 2.1, 2.2)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.9, Color(1.0, 0.95, 0.85), 190.0)
 	minute_struck.emit()
@@ -996,6 +1002,7 @@ func _burst(at: Vector3) -> void:
 			else:
 				_star(kind, at, direction * speed * spread, life, star_color)
 
+	_burst_smoke(at, radius)
 	_flash(at, color, color.lerp(second, 0.35), life * 0.5)
 	shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
 
@@ -1022,6 +1029,7 @@ func _burst_charged(at: Vector3, charge: float) -> void:
 		for i in core:
 			_star(Kind.CRACKLE, at, _sphere_direction(i, core) * radius * 0.35 * DRAG[Kind.CRACKLE],
 					life * 0.75, Color(1.0, 0.95, 0.85), size)
+	_burst_smoke(at, radius, lerpf(1.0, 0.4, charge))
 	_flash(at, outer, outer.lerp(colors[1], 0.3), life * 0.55, lerpf(1.0, 1.7, charge), lerpf(1.0, 1.5, charge),
 			lerpf(1.1, 2.3, charge))
 	shell_burst.emit(lerpf(1.0, 1.6, charge), 1.0 - at.z / 600.0)
@@ -1147,10 +1155,37 @@ func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0,
 	})
 
 
+## Smoke that the burst leaves behind. Its light fades with that of the burst, which gives
+## the ball a body; the brightest bursts need less of it. Only behind the text: in front of it, it would grey the letters.
+func _burst_smoke(at: Vector3, radius: float, density := 1.0) -> void:
+	if at.z > 0.0:
+		return
+	for i in 16:
+		var out := _random_direction() * radius * randf_range(0.1, 0.55)
+		out = keep_behind(Kind.SMOKE, at, out * DRAG[Kind.SMOKE] + _carry * 0.3)
+		_spawn(Kind.SMOKE, at, out, now, randf_range(2.5, 4.5), Color.WHITE * randf_range(0.12, 0.24) * density,
+				radius * randf_range(0.045, 0.075))
+
+
+## Slows down a star that would fly through the text, so that it stops just before it.
+## The ball stays whole, only its side towards the text is flatter.
+static func keep_behind(kind: Kind, at: Vector3, v: Vector3) -> Vector3:
+	if at.z * v.z >= 0.0:
+		return v
+	var room := maxf(absf(at.z) - TEXT_GAP, 1.0)
+	return Vector3(v.x, v.y, signf(v.z) * room * tanh(absf(v.z) / DRAG[kind] / room) * DRAG[kind])
+
+
+## How much brighter a star is that was born `depth` closer to the viewer than its burst.
+## The shader does the same for what the star flies by itself. The size grows with the root.
+static func depth_light(depth: float) -> float:
+	return exp(clampf(depth, -500.0, 260.0) / DEPTH_LIGHT)
+
+
 func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> int:
-	# Turn most stars of a front shell towards the text. Mirroring z keeps the
-	# burst round on screen but gives plenty of collisions.
-	if at.z > 0.0 and v.z > 0.0 and randf() < 0.7:
+	# Turn three stars out of four of a front shell towards the text. Mirroring z keeps
+	# the burst round on screen but gives plenty of collisions; the rest fly at the viewer.
+	if at.z > 0.0 and v.z > 0.0 and randf() < 0.5:
 		v.z = -v.z
 	v += _carry
 	life *= randf_range(0.82, 1.12)
@@ -1416,6 +1451,7 @@ func _add_star_layer(layer_material: ShaderMaterial, side: float) -> void:
 	layer_material.shader = preload("res://shaders/stars.gdshader")
 	layer_material.set_shader_parameter("side", side)
 	layer_material.set_shader_parameter("camera_distance", CAMERA_DISTANCE)
+	layer_material.set_shader_parameter("depth_light", DEPTH_LIGHT)
 	layer_material.set_shader_parameter("kind_drag", DRAG)
 	layer_material.set_shader_parameter("kind_gravity", GRAVITY)
 	layer_material.set_shader_parameter("kind_trail", TRAIL)

@@ -215,6 +215,22 @@ func _init() -> void:
 			_check("%s spares the pool" % label, changer._next < 700)
 			changer.free()
 
+	# The shells behind the text are whole balls, but their stars never reach the letters.
+	for type: Shells.Type in [Shells.Type.KAMURO, Shells.Type.CROSSETTE, Shells.Type.STROBE, Shells.Type.FISH,
+			Shells.Type.COLOR_CHANGE, Shells.Type.RIPPLE, Shells.Type.GHOST, Shells.Type.THOUSAND_FLOWERS]:
+		var ball := Fireworks.new()
+		_give_pool(ball)
+		ball._shells.burst(type, Vector3(0.0, 0.0, -210.0))
+		var nearest := -INF
+		var farthest := INF
+		for i in ball._next:
+			var z := Ballistics.position(ball._p0[i], ball._v0[i], Fireworks.DRAG[ball._kind[i]], 0.0, ball._end[i]).z
+			nearest = maxf(nearest, z)
+			farthest = minf(farthest, z)
+		_check("%s is a ball behind the text: %d to %d" % [Shells.Type.find_key(type), farthest, nearest],
+				nearest < 0.0 and nearest > -160.0 and farthest < -260.0)
+		ball.free()
+
 	# Every greeting must be possible to write in the show.
 	var drawer := Fireworks.new()
 	root.add_child(drawer)

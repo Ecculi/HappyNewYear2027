@@ -67,6 +67,7 @@ func burst(type: Type, at: Vector3) -> void:
 			_ghost(at, radius, dim)
 		Type.FIRE_AND_ICE:
 			_fire_and_ice(at, radius, dim)
+	_show._burst_smoke(at, radius)
 	_show.shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
 
 
@@ -81,9 +82,11 @@ func _palm(at: Vector3, radius: float, dim: float) -> void:
 		# Sparks that fall off the comets make the branches bushy.
 		for j in 9:
 			var t := randf_range(0.15, 1.6)
-			_show._spawn(Fireworks.Kind.EMBER, _position(Fireworks.Kind.PALM, at, v + _show._carry, t),
+			var spot := _position(Fireworks.Kind.PALM, at, v + _show._carry, t)
+			var near := Fireworks.depth_light(spot.z - at.z)
+			_show._spawn(Fireworks.Kind.EMBER, spot,
 					_velocity(Fireworks.Kind.PALM, v + _show._carry, t) * 0.35 + _show._random_direction() * 45.0,
-					_show.now + t, randf_range(0.5, 1.1), Fireworks.GOLD * dim, randf_range(1.5, 2.4))
+					_show.now + t, randf_range(0.5, 1.1), Fireworks.GOLD * dim * near, randf_range(1.5, 2.4) * sqrt(near))
 	# A small coloured heart in the crown.
 	var color: Color = Fireworks.PALETTE.pick_random() * dim
 	for i in 36:
@@ -98,13 +101,15 @@ func _kamuro(at: Vector3, radius: float, dim: float) -> void:
 	var speed := radius * 1.1 * Fireworks.DRAG[KIND]
 	var color := Fireworks.GOLD.lerp(SILVER, randf_range(0.0, 0.35)) * dim
 	for i in 130:
-		var v := _away(at, _show._sphere_direction(i, 130) * speed * randf_range(0.92, 1.05))
+		var v := _away(KIND, at, _show._sphere_direction(i, 130) * speed * randf_range(0.92, 1.05))
 		_show._spawn(KIND, at, v, _show.now, randf_range(3.6, 4.6), color, randf_range(2.8, 3.6))
 		for j in 4:
 			var t := randf_range(1.3, 4.2)
-			_show._spawn(Fireworks.Kind.DUST, _position(KIND, at, v, t),
+			var spot := _position(KIND, at, v, t)
+			var near := Fireworks.depth_light(spot.z - at.z)
+			_show._spawn(Fireworks.Kind.DUST, spot,
 					_velocity(KIND, v, t) * 0.4 + _show._random_direction() * 14.0,
-					_show.now + t, randf_range(0.5, 1.3), color.lerp(SILVER * dim, 0.5), randf_range(1.2, 2.0))
+					_show.now + t, randf_range(0.5, 1.3), color.lerp(SILVER * dim, 0.5) * near, randf_range(1.2, 2.0) * sqrt(near))
 	_show._flash(at, color, color, 2.4)
 
 
@@ -116,16 +121,17 @@ func _crossette(at: Vector3, radius: float, dim: float) -> void:
 	var color: Color = Fireworks.PALETTE.pick_random() * dim
 	var split := randf_range(0.75, 0.95)
 	for i in STARS:
-		var v := _away(at, _show._sphere_direction(i, STARS) * speed)
+		var v := _away(KIND, at, _show._sphere_direction(i, STARS) * speed)
 		var t := split * randf_range(0.96, 1.04)
 		_spawn_until(KIND, at, v, _show.now, t, 2.0, color, 4.4)
 		var spot := _position(KIND, at, v, t)
 		var carried := _velocity(KIND, v, t) * 0.6
+		var near := Fireworks.depth_light(spot.z - at.z)
 		var turn := randf() * TAU
 		for j in 4:
 			var out := Vector2.from_angle(turn + TAU * j / 4.0) * 340.0
 			_show._spawn(KIND, spot, carried + Vector3(out.x, out.y, 0.0), _show.now + t,
-					randf_range(1.2, 1.5), color, 3.8)
+					randf_range(1.2, 1.5), color * near, 3.8 * sqrt(near))
 		_show._spawn(Fireworks.Kind.FLASH, spot, Vector3.ZERO, _show.now + t, 0.16, color.lerp(Color.WHITE, 0.6), 9.0)
 	_show._later(split, _show.stars_crackled.emit)
 	_show._flash(at, color, color, 1.2)
@@ -137,10 +143,10 @@ func _strobe(at: Vector3, radius: float, dim: float) -> void:
 	var color: Color = Fireworks.PALETTE.pick_random() * dim
 	for i in 240:
 		var direction := _show._sphere_direction(i, 240)
-		var v := _away(at, direction * radius * Fireworks.DRAG[KIND] * sqrt(randf_range(0.2, 1.1)))
+		var v := _away(KIND, at, direction * radius * Fireworks.DRAG[KIND] * sqrt(randf_range(0.2, 1.1)))
 		_show._spawn(KIND, at, v, _show.now + randf_range(0.5, 1.1), randf_range(2.8, 4.6), SILVER * dim, randf_range(3.2, 4.4))
 	for i in 80:
-		var v := _away(at, _show._sphere_direction(i, 80) * radius * 0.8 * Fireworks.DRAG[Fireworks.Kind.PEONY])
+		var v := _away(Fireworks.Kind.PEONY, at, _show._sphere_direction(i, 80) * radius * 0.8 * Fireworks.DRAG[Fireworks.Kind.PEONY])
 		_show._spawn(Fireworks.Kind.PEONY, at, v, _show.now, randf_range(1.0, 1.3), color, 2.8)
 	_show._flash(at, color, color.lerp(SILVER * dim, 0.4), 1.6)
 
@@ -155,11 +161,13 @@ func _color_change(at: Vector3, radius: float, dim: float) -> void:
 	var speed := radius * Fireworks.DRAG[KIND]
 	for i in 160:
 		var direction := _show._sphere_direction(i, 160)
-		var v := _away(at, direction * speed * randf_range(0.95, 1.04))
+		var v := _away(KIND, at, direction * speed * randf_range(0.95, 1.04))
 		var t := 1.0 + 0.45 * axis.dot(Vector2(direction.x, direction.y)) + randf_range(-0.04, 0.04)
 		_spawn_until(KIND, at, v, _show.now, t, 3.2, first * dim, 3.4)
-		_show._spawn(KIND, _position(KIND, at, v, t), _velocity(KIND, v, t), _show.now + t,
-				randf_range(1.2, 1.6), second * dim, 3.8)
+		var spot := _position(KIND, at, v, t)
+		var near := Fireworks.depth_light(spot.z - at.z)
+		_show._spawn(KIND, spot, _velocity(KIND, v, t), _show.now + t,
+				randf_range(1.2, 1.6), second * dim * near, 3.8 * sqrt(near))
 	_show._flash(at, first, first.lerp(second, 0.4) * dim, 1.4)
 
 
@@ -169,7 +177,7 @@ func _fish(at: Vector3, dim: float) -> void:
 	var color := SILVER.lerp(Fireworks.PALETTE.pick_random(), 0.45) * dim
 	for i in 60:
 		var spot := at
-		var v := _away(at, _show._sphere_direction(i, 60) * randf_range(230.0, 400.0))
+		var v := _away(KIND, at, _show._sphere_direction(i, 60) * randf_range(230.0, 400.0))
 		var birth := _show.now
 		var turns := randi_range(6, 9)
 		for j in turns:
@@ -229,7 +237,7 @@ func _shell_of_shells(at: Vector3, radius: float, dim: float) -> void:
 func _small_burst(at: Vector3, radius: float, color: Color) -> void:
 	const KIND := Fireworks.Kind.PEONY
 	for i in 50:
-		var v := _away(at, _show._sphere_direction(i, 50) * radius * Fireworks.DRAG[KIND])
+		var v := _away(KIND, at, _show._sphere_direction(i, 50) * radius * Fireworks.DRAG[KIND])
 		_show._spawn(KIND, at, v, _show.now, randf_range(1.4, 1.8), color, randf_range(2.8, 3.6))
 	_show._flash(at, color, color, 0.6, 0.4, 0.6, 0.4)
 	_show.shell_burst.emit(0.5, 1.0 - at.z / 600.0)
@@ -254,7 +262,7 @@ func _thousand_flowers(at: Vector3, radius: float, dim: float) -> void:
 		var color: Color = Fireworks.PALETTE[i % Fireworks.PALETTE.size()] * dim
 		var size := radius * randf_range(0.17, 0.22) * Fireworks.DRAG[PETAL]
 		for j in PETALS:
-			_show._spawn(PETAL, spot, _away(at, _show._sphere_direction(j, PETALS) * size) - _show._carry,
+			_show._spawn(PETAL, spot, _away(PETAL, spot, _show._sphere_direction(j, PETALS) * size) - _show._carry,
 					_show.now + t, randf_range(1.5, 2.1), color * 1.25, randf_range(3.0, 4.0))
 		_show._spawn(Fireworks.Kind.FLASH, spot, Vector3.ZERO, _show.now + t, 0.2, color.lerp(Color.WHITE, 0.6), 13.0)
 	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD * dim, 0.5, 0.5, 0.8, 0.6)
@@ -308,7 +316,7 @@ func _ripple(at: Vector3, radius: float, dim: float) -> void:
 	for layer in LAYERS.size():
 		var speed := radius * Fireworks.DRAG[KIND] * (layer + 1.0) / LAYERS.size()
 		for i in LAYERS[layer]:
-			var v := _away(at, _show._sphere_direction(i, LAYERS[layer]) * speed * randf_range(0.97, 1.03))
+			var v := _away(KIND, at, _show._sphere_direction(i, LAYERS[layer]) * speed * randf_range(0.97, 1.03))
 			var index := _show._spawn(KIND, at, v, _show.now, randf_range(3.0, 3.5), colors[0] * dim, randf_range(3.0, 3.8))
 			for j in range(1, colors.size()):
 				_recolor(index, 0.65 * j + 0.17 * layer + randf_range(0.0, 0.04), colors[j] * dim)
@@ -325,7 +333,7 @@ func _ghost(at: Vector3, radius: float, dim: float) -> void:
 	var speed := radius * Fireworks.DRAG[KIND]
 	for i in 180:
 		var direction := _show._sphere_direction(i, 180)
-		var v := _away(at, direction * speed * randf_range(0.95, 1.04))
+		var v := _away(KIND, at, direction * speed * randf_range(0.95, 1.04))
 		var index := _show._spawn(KIND, at, v, _show.now, randf_range(3.5, 3.9), colors[0] * dim, randf_range(3.2, 4.0))
 		# The second sweep comes back from the other side.
 		var place := axis.dot(Vector2(direction.x, direction.y))
@@ -391,10 +399,9 @@ func _contrasting_pair() -> Array[Color]:
 	return [colors[0], colors[1]]
 
 
-## Turns a velocity away from the text. The burst still looks round on the screen,
-## and its stars never reach the letters. Adds the speed of the rocket.
-func _away(at: Vector3, v: Vector3) -> Vector3:
-	return Vector3(v.x, v.y, absf(v.z) * signf(at.z)) + _show._carry
+## Keeps a star from reaching the letters and adds the speed of the rocket.
+func _away(kind: Fireworks.Kind, at: Vector3, v: Vector3) -> Vector3:
+	return Fireworks.keep_behind(kind, at, v) + _show._carry
 
 
 ## A star that is replaced by others at the age of `end`, well before it burns out.

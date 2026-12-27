@@ -35,6 +35,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Moni erikoispommi vaihtaa väriä lennossa: kameleontti vaihtaa koko pallon värin kerralla
   monta kertaa, sateenkaaren värit kiertävät palloa ympäri, väriaalto etenee keskeltä reunalle,
   haamupommi sammuu ja syttyy uudessa värissä, ja tulen ja jään puolikkaat vaihtavat paikkaa.
+- Räjähdykset ovat kolmiulotteisia palloja: katsojaa kohti lentävät tähdet ovat suurempia
+  ja kirkkaampia kuin pallon takapuolen, ja räjähdyksen valo paljastaa sen keskelle jäävän savun.
 - Osasta raketeista jää savuvana, joka erottuu räjähdysten valossa ja hajoaa tuuleen.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
 - Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
