@@ -135,6 +135,28 @@ func _init() -> void:
 		_check("figure fits", figure.all(func(star: Dictionary) -> bool: return star.at.length() < 1.1))
 	poured.free()
 
+	# The stars of the big shell all turn into one colour, a new one every time.
+	var big := Fireworks.new()
+	for pool in [big._p0, big._v0, big._birth, big._end, big._kind, big._color]:
+		pool.resize(Fireworks.POOL_SIZE)
+	big._block_end.resize(Fireworks.BLOCK_COUNT)
+	big._multimesh.use_colors = true
+	big._multimesh.use_custom_data = true
+	big._multimesh.instance_count = Fireworks.POOL_SIZE
+	var previous := Color.BLACK
+	for burst: Callable in [big._burst_finale, big._burst_hour, big._burst_finale]:
+		big._color_changes.clear()
+		burst.call()
+		var stars := big._color_changes.map(func(event: Dictionary) -> int: return event.index)
+		var turn := big._last_turn
+		_check("a new colour", turn != previous)
+		_check("another colour at first", stars.size() > 700 and stars.all(func(i: int) -> bool: return big._color[i] != turn or burst == big._burst_hour))
+		big.now += Fireworks.TURN_TO + 0.1
+		big._update_color_changes()
+		_check("the colour turns", big._color_changes.is_empty() and stars.all(func(i: int) -> bool: return big._color[i] == turn))
+		previous = turn
+	big.free()
+
 	# Every greeting must be possible to write in the show.
 	var drawer := Fireworks.new()
 	root.add_child(drawer)

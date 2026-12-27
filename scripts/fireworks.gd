@@ -46,6 +46,9 @@ const COMET_SECONDS := 3.5
 const OPENING_PAUSE := 3.0
 # How many of the stars that fly between the letters start to fall there.
 const CATCH_SHARE := 0.5
+# The stars of the big shell change colour one by one between these ages.
+const TURN_FROM := 0.9
+const TURN_TO := 1.6
 const FINALE_POSITION := Vector3(0.0, -60.0, -150.0)
 
 const PALETTE: Array[Color] = [
@@ -117,6 +120,9 @@ var _rockets: Array[Dictionary] = []
 var _impacts: Array[Dictionary] = []
 var _crackles: Array[Dictionary] = []
 var _lights: Array[Dictionary] = []
+# Stars of the big shell that wait for their second colour: {time, index, birth, color}.
+var _color_changes: Array[Dictionary] = []
+var _last_turn := Color.BLACK
 var _next_launch := 0.0
 var _opening := 0.0
 var _launch_count := 0
@@ -220,6 +226,7 @@ func start(message: String) -> void:
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
+	_color_changes.clear()
 	_launch_count = 0
 	_next_heart = randi_range(4, 6)
 	_next_swirl = randi_range(8, 10)
@@ -413,6 +420,7 @@ func _process(delta: float) -> void:
 	_gifts.advance()
 	_update_impacts()
 	_update_crackles()
+	_update_color_changes()
 	_trim_pool()
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	if running:
@@ -570,34 +578,37 @@ func _launch_comet(duration: float, side := 0.0) -> void:
 
 
 ## One enormous shell in several layers. It opens just behind the text, and its
-## front layer breaks on the letters.
+## front layer breaks on the letters. All its stars turn into one new colour.
 func _burst_finale() -> void:
 	var half := _view / _scale * 0.5
 	var radius := clampf(minf(half.x, half.y) * 1.35, 480.0, 680.0)
 	var at := FINALE_POSITION
-	var colors := PALETTE.duplicate()
+	var turn := _pick_turn_color()
+	var colors := PALETTE.filter(func(color: Color) -> bool: return _differs(color, turn))
 	colors.shuffle()
+	var stars := PackedInt32Array()
 	for i in 260:
-		_star(Kind.DRIFT, at, _sphere_direction(i, 260) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
-				7.0, GOLD, 1.4)
+		stars.append(_star(Kind.DRIFT, at, _sphere_direction(i, 260) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
+				7.0, GOLD, 1.4))
 	for i in 200:
-		_star(Kind.CHRYSANTHEMUM, at, _sphere_direction(i, 200) * radius * 0.78 * DRAG[Kind.CHRYSANTHEMUM],
-				3.2, colors[0], 1.5)
+		stars.append(_star(Kind.CHRYSANTHEMUM, at, _sphere_direction(i, 200) * radius * 0.78 * DRAG[Kind.CHRYSANTHEMUM],
+				3.2, colors[0], 1.5))
 	for i in 110:
-		_star(Kind.CRACKLE, at, _sphere_direction(i, 110) * radius * 0.5 * DRAG[Kind.CRACKLE],
-				2.4, Color(1.0, 0.95, 0.85), 1.5)
+		stars.append(_star(Kind.CRACKLE, at, _sphere_direction(i, 110) * radius * 0.5 * DRAG[Kind.CRACKLE],
+				2.4, Color(1.0, 0.95, 0.85), 1.5))
 	for i in 140:
-		_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 140) * radius * 0.7 * DRAG[Kind.PEONY],
-				2.6, colors[1], 1.3)
+		stars.append(_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 140) * radius * 0.7 * DRAG[Kind.PEONY],
+				2.6, colors[1], 1.3))
 	_flash(at, GOLD, GOLD.lerp(colors[0], 0.3), 2.4, 1.9, 1.7)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.7, Color(1.0, 0.95, 0.85), 130.0)
+	_change_color(stars, turn)
 	minute_struck.emit()
 
 
 ## The full hour: a shell that fills the sky, a ring of shells in the colours of the
 ## rainbow around it, and at the end a clock face that shows the hour.
 func _burst_hour() -> void:
-	_burst_giant()
+	_change_color(_burst_giant(), _pick_turn_color())
 	var half := _view / _scale * 0.5
 	const SHELLS := 8
 	for i in SHELLS:
@@ -609,27 +620,64 @@ func _burst_hour() -> void:
 
 
 ## The shell that fills the sky.
-func _burst_giant() -> void:
+func _burst_giant() -> PackedInt32Array:
 	var half := _view / _scale * 0.5
 	var at := FINALE_POSITION
 	var radius := clampf(half.length() * 0.95, 620.0, 1000.0)
+	var stars := PackedInt32Array()
 	for i in 380:
-		_star(Kind.DRIFT, at, _sphere_direction(i, 380) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
-				7.5, GOLD, 1.6)
+		stars.append(_star(Kind.DRIFT, at, _sphere_direction(i, 380) * radius * DRAG[Kind.DRIFT] * randf_range(0.93, 1.05),
+				7.5, GOLD, 1.6))
 	for i in 300:
 		var direction := _sphere_direction(i, 300)
 		var hue := fposmod(Vector2(direction.x, direction.y).angle() / TAU, 1.0)
-		_star(Kind.CHRYSANTHEMUM, at, direction * radius * 0.72 * DRAG[Kind.CHRYSANTHEMUM],
-				3.6, Color.from_hsv(hue, 0.8, 1.0), 1.7)
+		stars.append(_star(Kind.CHRYSANTHEMUM, at, direction * radius * 0.72 * DRAG[Kind.CHRYSANTHEMUM],
+				3.6, Color.from_hsv(hue, 0.8, 1.0), 1.7))
 	for i in 150:
-		_star(Kind.CRACKLE, at, _sphere_direction(i, 150) * radius * 0.42 * DRAG[Kind.CRACKLE],
-				2.6, Color(1.0, 0.95, 0.85), 1.6)
+		stars.append(_star(Kind.CRACKLE, at, _sphere_direction(i, 150) * radius * 0.42 * DRAG[Kind.CRACKLE],
+				2.6, Color(1.0, 0.95, 0.85), 1.6))
 	for i in 170:
-		_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 170) * radius * 0.55 * DRAG[Kind.PEONY],
-				2.8, Color.from_hsv(randf(), 0.7, 1.0), 1.4)
+		stars.append(_star(Kind.PEONY, Vector3(at.x, at.y, 110.0), _sphere_direction(i, 170) * radius * 0.55 * DRAG[Kind.PEONY],
+				2.8, Color.from_hsv(randf(), 0.7, 1.0), 1.4))
 	_flash(at, GOLD, GOLD, 3.2, 2.1, 2.2)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.9, Color(1.0, 0.95, 0.85), 190.0)
 	minute_struck.emit()
+	return stars
+
+
+## A random colour for the stars of the big shell to turn into: never the same twice
+## in a row, and easy to tell apart from the gold and white of its layers.
+func _pick_turn_color() -> Color:
+	var choices := PALETTE.filter(func(color: Color) -> bool:
+		return color != _last_turn and _differs(color, GOLD) and _differs(color, Color.WHITE))
+	_last_turn = choices.pick_random()
+	return _last_turn
+
+
+func _differs(a: Color, b: Color) -> bool:
+	return Vector3(a.r, a.g, a.b).distance_to(Vector3(b.r, b.g, b.b)) > 0.4
+
+
+func _change_color(stars: PackedInt32Array, color: Color) -> void:
+	for index in stars:
+		_color_changes.append({time = now + randf_range(TURN_FROM, TURN_TO), index = index, birth = now, color = color})
+
+
+func _update_color_changes() -> void:
+	for i in range(_color_changes.size() - 1, -1, -1):
+		var event := _color_changes[i]
+		if now < event.time:
+			continue
+		_color_changes[i] = _color_changes[-1]
+		_color_changes.pop_back()
+		var index: int = event.index
+		# The slot may already belong to another star.
+		if _birth[index] != event.birth:
+			continue
+		var color: Color = event.color
+		_color[index] = color
+		# The alpha channel holds the size of the star.
+		_multimesh.set_instance_color(index, Color(color, _multimesh.get_instance_color(index).a))
 
 
 func _burst_hour_shell(at: Vector3, hue: float) -> void:
@@ -996,7 +1044,7 @@ func _flash(at: Vector3, color: Color, light: Color, decay: float, power := 1.0,
 		_lights.pop_front()
 
 
-func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> void:
+func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> int:
 	# Turn most stars of a front shell towards the text. Mirroring z keeps the
 	# burst round on screen but gives plenty of collisions.
 	if at.z > 0.0 and v.z > 0.0 and randf() < 0.7:
@@ -1009,6 +1057,7 @@ func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size 
 		_impacts.append({time = now + crossing, index = index, birth = now, age = crossing})
 	if kind == Kind.CRACKLE:
 		_crackles.append({time = now + life, index = index, birth = now, age = life})
+	return index
 
 
 # --- Collisions ----------------------------------------------------------------
