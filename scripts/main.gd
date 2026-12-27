@@ -40,6 +40,7 @@ var _drawing := false
 @onready var _speaker: SpeakerButton = %Speaker
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
+@onready var _midnight: Button = %Midnight
 @onready var _salvo: Button = %Salvo
 @onready var _corkscrew: Button = %Corkscrew
 @onready var _smile: Button = %Smile
@@ -72,6 +73,8 @@ func _ready() -> void:
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
 	_hour.visible = _debug
 	_hour.pressed.connect(_fireworks.preview_hour)
+	_midnight.visible = _debug
+	_midnight.pressed.connect(_fireworks.preview_midnight)
 	_salvo.visible = _debug
 	_salvo.pressed.connect(_fireworks.preview_salvo)
 	_corkscrew.visible = _debug

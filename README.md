@@ -26,6 +26,10 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   suuri kultavanainen raketti räjähtää.
 - Tasatunnein kolme rakettia kohtaa keskellä, ja jättiräjähdys päättyy tuntia näyttävään
   kellotauluun.
+- Vuodenvaihteessa on oma ohjelma katsojan paikallisen kellon mukaan. Viimeisen tunnin
+  aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
+  tehdyin numeroin, vanhan vuoden luku hajoaa keskiyöllä kipinöiksi ja kipinät
+  kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus.
 - Joka 12. minuutti (0, 12, 24, …) taivaalle nousee puna-vihreiden ja pinkki-oranssien
   rakettien sarja syvänsinistä taustaa vasten.
 - Joka viides minuutti taivaalla tapahtuu jotain: vuorotellen syttyvät hitaasti
@@ -45,8 +49,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 
 Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
-revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, 12 minuutin
-raketit, kierreraketit ja joulupukin.
+revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
+ohjelman, 12 minuutin raketit, kierreraketit ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
@@ -65,6 +69,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/shells.gd` | Erikoispommit |
+| `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/gifts.gd` | Reestä putoavat lahjat |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |

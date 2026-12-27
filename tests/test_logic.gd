@@ -64,6 +64,33 @@ func _init() -> void:
 	show.time_zone = 7200.0
 	_check("full hour", show._is_full_hour(7199.99) and show._is_full_hour(7200.02))
 	_check("not a full hour", not show._is_full_hour(7260.0) and not show._is_full_hour(7140.0))
+	# The turn of the year follows the local clock and is counted down once.
+	var midnight := show._midnight
+	var strike := Midnight.start_of(2027) - show.time_zone
+	_check("start of 2027", Midnight.start_of(2027) == 1798761600.0)
+	for offset: float in [-86400.0 * 20, -5.0, 0.0, 100.0, 86400.0 * 20]:
+		midnight.begin(strike + offset)
+		_check("year at %d" % offset, midnight._year == 2027 and absf(midnight.age(strike + offset) - offset) < 0.01)
+	_check("active", midnight.is_counting(strike - 3.0) and midnight.is_active(strike + 60.0)
+			and not midnight.is_active(strike - 60.0) and not midnight.is_active(strike + 200.0))
+	_check("ordinary pace", midnight.pace(strike - 7200.0) == 1.0 and midnight.pace(strike + 7200.0) == 1.0)
+	_check("busier towards midnight", midnight.pace(strike - 60.0) < midnight.pace(strike - 1800.0))
+	var fired: Array[float] = []
+	for event in midnight._program:
+		event.action = func() -> void: fired.append(event.time)
+	midnight.begin(strike - 11.6)
+	midnight._old_year.append(0)
+	for i in 1700:
+		midnight.advance(strike - 11.6 + i * 0.1)
+	_check("every event once: %d" % fired.size(), fired.size() == midnight._program.size())
+	fired.clear()
+	midnight.begin(strike - 60.0)
+	midnight.advance(strike + 63.0)
+	_check("a tab that slept skips what it missed", fired.is_empty())
+	for digit in 10:
+		var points := Midnight.write(str(digit), 100.0, 5.0)
+		var outside := Array(points).filter(func(p: Vector2) -> bool: return absf(p.x) > 33.0 or absf(p.y) > 51.0)
+		_check("figure %d" % digit, points.size() > 20 and outside.is_empty())
 	show.free()
 	_check("twelfth minutes", range(60).filter(func(m: int) -> bool: return Salvo.is_due(m * 60.0 + 0.01)) == [0, 12, 24, 36, 48])
 

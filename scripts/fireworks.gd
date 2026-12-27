@@ -12,14 +12,14 @@ signal text_hit
 signal comet_launched
 signal minute_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 6016
@@ -129,6 +129,7 @@ var _comet_minute := 0
 var _volleys: Array[Dictionary] = []
 var _salvo := Salvo.new(self)
 var _corkscrew := Corkscrew.new(self)
+var _midnight := Midnight.new(self)
 # Speed of the rocket that is bursting right now; its stars keep it.
 var _carry := Vector3.ZERO
 
@@ -222,6 +223,7 @@ func start(message: String) -> void:
 	_opening = now + OPENING_PAUSE
 	_next_launch = _opening
 	_minute = _current_minute()
+	_midnight.begin(clock.call())
 	running = true
 	_text.visible = true
 	_layout()
@@ -369,9 +371,11 @@ func _process(delta: float) -> void:
 	# A background tab must not come back as one giant step.
 	now += minf(delta, 0.05)
 	if running:
+		_midnight.advance(clock.call())
 		_check_minute()
 		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
+		var pace := _midnight.pace(clock.call())
 		if _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
 			_launch(_pick_heart_target(), Shape.HEART)
@@ -392,6 +396,8 @@ func _process(delta: float) -> void:
 		else:
 			_launch(_pick_target())
 			_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
+		# Busier around the turn of the year.
+		_next_launch = now + (_next_launch - now) * pace
 	_update_rockets()
 	_gifts.advance()
 	_update_impacts()
@@ -415,13 +421,16 @@ func _current_minute() -> int:
 
 
 func _is_quiet() -> bool:
+	if _midnight.is_active(clock.call()):
+		return _midnight.is_counting(clock.call())
 	# A show that starts in the quiet part still gets its opening rocket.
 	return _launch_count > 0 and fposmod(clock.call(), 60.0) >= QUIET_FROM_SECOND
 
 
 func _check_minute() -> void:
 	var minute := _current_minute()
-	if now < _opening:
+	# The turn of the year has a program of its own.
+	if now < _opening or _midnight.is_active(clock.call()):
 		_minute = minute
 		return
 	var remaining := 60.0 - fposmod(clock.call(), 60.0)
@@ -460,6 +469,13 @@ func preview_hour() -> void:
 		_launch_comet(COMET_SECONDS, side)
 	_next_launch = now + COMET_SECONDS + PAUSE_AFTER_HOUR
 	_later(COMET_SECONDS, _burst_hour)
+
+
+## For testing: the last seconds of the year and the finale, right now.
+func preview_midnight() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call())
 
 
 ## For testing: the salvo of every twelfth minute, right now.
@@ -564,6 +580,19 @@ func _burst_finale() -> void:
 ## The full hour: a shell that fills the sky, a ring of shells in the colours of the
 ## rainbow around it, and at the end a clock face that shows the hour.
 func _burst_hour() -> void:
+	_burst_giant()
+	var half := _view / _scale * 0.5
+	const SHELLS := 8
+	for i in SHELLS:
+		var angle := TAU * i / SHELLS - PI * 0.5
+		var spot := Vector3(cos(angle) * half.x * 0.72, sin(angle) * half.y * 0.62 - 40.0, -260.0 if i % 2 == 0 else 90.0)
+		_later(1.1 + 0.24 * i, _burst_hour_shell.bind(spot, float(i) / SHELLS))
+	_later(4.0, _burst_clock)
+	_next_launch = now + PAUSE_AFTER_HOUR
+
+
+## The shell that fills the sky.
+func _burst_giant() -> void:
 	var half := _view / _scale * 0.5
 	var at := FINALE_POSITION
 	var radius := clampf(half.length() * 0.95, 620.0, 1000.0)
@@ -584,14 +613,6 @@ func _burst_hour() -> void:
 	_flash(at, GOLD, GOLD, 3.2, 2.1, 2.2)
 	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.9, Color(1.0, 0.95, 0.85), 190.0)
 	minute_struck.emit()
-
-	const SHELLS := 8
-	for i in SHELLS:
-		var angle := TAU * i / SHELLS - PI * 0.5
-		var spot := Vector3(cos(angle) * half.x * 0.72, sin(angle) * half.y * 0.62 - 40.0, -260.0 if i % 2 == 0 else 90.0)
-		_later(1.1 + 0.24 * i, _burst_hour_shell.bind(spot, float(i) / SHELLS))
-	_later(4.0, _burst_clock)
-	_next_launch = now + PAUSE_AFTER_HOUR
 
 
 func _burst_hour_shell(at: Vector3, hue: float) -> void:
