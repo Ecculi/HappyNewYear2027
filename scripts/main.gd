@@ -11,6 +11,10 @@ const PROMPT_WIDTH := 320.0
 const WIDE_PROMPT_WIDTH := 590.0
 # A press that moves less than this part of the shorter screen side is a click.
 const MIN_DRAG := 0.06
+# A press held in place longer than this starts to charge the rocket, up to the full
+# charge in the time after that.
+const CHARGE_DELAY := 0.3
+const CHARGE_SECONDS := 2.5
 
 var _message := ""
 var _greeting := ""
@@ -19,6 +23,10 @@ var _debug := false
 var _pressing := false
 var _press_position := Vector2.ZERO
 var _press_time := 0
+var _pointer := Vector2.ZERO
+# Seconds that the pointer has stayed where it was pressed.
+var _held := 0.0
+var _drawing := false
 
 @onready var _fireworks: Fireworks = $Fireworks
 @onready var _sounds: Sounds = $Sounds
@@ -89,6 +97,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_charge(delta)
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
@@ -111,22 +120,61 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			if _fireworks.hit_santa(event.position):
+				return
 			_pressing = true
+			_drawing = false
+			_held = 0.0
 			_press_position = event.position
+			_pointer = event.position
 			_press_time = Time.get_ticks_msec()
 		elif _pressing:
 			_pressing = false
 			_launch_drawn(_press_position, event.position)
+	elif event is InputEventMouseMotion and _pressing:
+		_pointer = event.position
+		# Once a line is being drawn the charge no longer grows.
+		_drawing = _drawing or _is_drag(_press_position, _pointer)
 	elif event.is_action_pressed("ui_cancel"):
 		_show_prompt()
 
 
+func _notification(what: int) -> void:
+	# The release would go to another window and the rocket would charge forever.
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_pressing = false
+
+
 func _launch_drawn(from: Vector2, to: Vector2) -> void:
+	var charge := _charge_after(_held)
+	if not _is_drag(from, to):
+		_fireworks.launch_at(to, charge)
+		return
+	var seconds := (Time.get_ticks_msec() - _press_time) / 1000.0
+	# The time spent charging does not slow down the rocket.
+	_fireworks.launch_along(from, to, seconds - _held if charge > 0.0 else seconds, charge)
+
+
+func _is_drag(from: Vector2, to: Vector2) -> bool:
 	var view := get_viewport_rect().size
-	if from.distance_to(to) < minf(view.x, view.y) * MIN_DRAG:
-		_fireworks.launch_at(to)
-	else:
-		_fireworks.launch_along(from, to, (Time.get_ticks_msec() - _press_time) / 1000.0)
+	return from.distance_to(to) >= minf(view.x, view.y) * MIN_DRAG
+
+
+static func _charge_after(held: float) -> float:
+	return clampf((held - CHARGE_DELAY) / CHARGE_SECONDS, 0.0, 1.0)
+
+
+func _update_charge(delta: float) -> void:
+	if not _pressing or not _fireworks.is_open():
+		return
+	var before := _charge_after(_held)
+	if not _drawing:
+		_held += delta
+	var charge := _charge_after(_held)
+	if charge > 0.0:
+		_fireworks.show_charge(_pointer, charge, delta)
+	if charge >= 1.0 and before < 1.0:
+		_fireworks.show_full_charge(_pointer)
 
 
 func _add_flags() -> void:

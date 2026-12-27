@@ -67,6 +67,24 @@ func _init() -> void:
 	show.free()
 	_check("twelfth minutes", range(60).filter(func(m: int) -> bool: return Salvo.is_due(m * 60.0 + 0.01)) == [0, 12, 24, 36, 48])
 
+	# A click on Santa, or close to him, is a hit; one farther away is not.
+	var santa := Santa.new()
+	santa._ready()
+	santa.layout(Vector2(1280, 720), 200.0)
+	_check("no Santa to hit yet", not santa.is_hit(santa.position))
+	santa.fly_now()
+	for i in 120:
+		santa.advance(0.05)
+	_check("Santa is hit", santa.is_hit(santa.position) and santa.is_hit(santa.position + Vector2(30.0, 20.0)))
+	_check("Santa is missed", not santa.is_hit(santa.position + Vector2(0.0, 80.0)))
+	_check("the sack is in the sleigh", santa.is_hit(santa.sack_position()))
+	santa.free()
+
+	var main := preload("res://scripts/main.gd")
+	_check("a click does not charge", main._charge_after(0.2) == 0.0)
+	_check("holding charges", main._charge_after(1.0) > 0.0 and main._charge_after(2.0) > main._charge_after(1.0))
+	_check("the charge has a limit", main._charge_after(60.0) == 1.0)
+
 	# Every greeting must be possible to write in the show.
 	var drawer := Fireworks.new()
 	root.add_child(drawer)

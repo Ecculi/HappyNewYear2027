@@ -9,6 +9,9 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Tekstissä voi käyttää emojeja. Ne piirretään mustina viivakuvina, joiden läpi
   ilotulitus näkyy.
 - **Klikkaus tai kosketus** ampuu lisäraketin siihen kohtaan.
+- **Pohjassa pitäminen** lataa rakettia: osoittimen ympärille kerääntyy kipinöitä, ja mitä
+  pidempään painaa, sitä isompi räjähdys. Täysi lataus vie vajaat kolme sekuntia ja välähtää
+  merkiksi. Ladatun raketin voi myös vetää lentoon.
 - **Veto** hiirellä tai sormella ampuu raketin, joka lentää piirretyn viivan alusta loppuun
   ja räjähtää siellä. Mitä nopeammin viivan piirtää, sitä kovempaa raketti lentää ja sitä
   pidemmälle räjähdyksen tähdet jatkavat lentosuuntaan.
@@ -32,6 +35,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Lumisateessa lunta kertyy kirjainten päälle ja reikiin, ja se sulaa sateen jälkeen.
 - Osa kipinöistä kimpoilee kirjaimista ja jää hehkumaan niiden päälle ja koloihin.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
+  Kun häntä klikkaa tai oma raketti räjähtää hänen lähellään, reestä putoaa lahjoja, jotka räjähtävät pieniksi ilotulituksiksi.
 - Ilotulituksen aikana sivun osoite on linkki, joka avaa saman tervehdyksen suoraan;
   **Kopioi linkki** kopioi sen. Sivun päivittäminen palaa tekstin syöttöön.
   Teksti on vain koodattu linkkiin, ei salattu.
@@ -62,6 +66,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
+| `scripts/gifts.gd` | Reestä putoavat lahjat |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |
 | `scripts/ballistics.gd` | Lentoradan kaavat: painovoima ja ilmanvastus |
 | `shaders/stars.gdshader` | Samat kaavat näytönohjaimella, pallot ja hännät |

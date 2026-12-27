@@ -57,6 +57,14 @@ const MAX_CARRY := 1100.0
 const SMOKE_SHARE := 0.4
 const SMOKE_PER_SECOND := 48.0
 const GOLD := Color(1.0, 0.62, 0.22)
+# Sparks that a rocket gathers per second while it is being charged.
+const CHARGE_SPARKS := 70.0
+# Santa cannot be hit again sooner than this.
+const GIFT_PAUSE := 0.5
+# A rocket of the viewer hits Santa when it bursts this close to him, in world units:
+# an ordinary one and a fully charged one.
+const SANTA_REACH := 200.0
+const CHARGED_SANTA_REACH := 350.0
 # How many of the ordinary rockets carry a special shell.
 const SPECIAL_SHARE := 0.55
 
@@ -81,6 +89,7 @@ var _text := TextLayer.new()
 var _mask_viewport := SubViewport.new()
 var _mask_text := TextLayer.new()
 var _shells := Shells.new(self)
+var _gifts := Gifts.new(self)
 
 var _message := ""
 var _view := Vector2(1280, 720)
@@ -112,6 +121,8 @@ var _next_swirl := 0
 var _next_corkscrew := 0
 var _next_smile := 0
 var _last_click := -1.0
+var _last_gifts := -1.0
+var _charge_sparks := 0.0
 var _minute := 0
 var _comet_minute := 0
 # Later parts of the hour's display: {time, action}.
@@ -174,9 +185,11 @@ func _ready() -> void:
 	add_child(_sky)
 	_add_star_layer(_back_material, -1.0)
 	add_child(santa)
+	add_child(_gifts)
 	add_child(_snow)
 	add_child(_snow.back)
 	santa.dust_dropped.connect(_drop_dust)
+	_gifts.material = santa.light_material()
 	add_child(_text)
 	add_child(_snow_cover)
 	add_child(_embers)
@@ -197,6 +210,7 @@ func start(message: String) -> void:
 	_clear_stars()
 	_rockets.clear()
 	_volleys.clear()
+	_gifts.clear()
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
@@ -221,6 +235,7 @@ func stop() -> void:
 	_snow.stop()
 	_embers.clear()
 	_snow_cover.clear()
+	_gifts.clear()
 	santa.stop()
 
 
@@ -245,26 +260,87 @@ func supports(character: String) -> bool:
 	return character == "\n" or ThemeDB.fallback_font.has_char(character.unicode_at(0))
 
 
-func launch_at(screen_position: Vector2) -> void:
-	if _accepts_click():
+## `charge` (0 to 1) makes the burst larger.
+func launch_at(screen_position: Vector2, charge := 0.0) -> void:
+	if not _accepts_click():
+		return
+	if charge > 0.0:
+		_launch(_under_pointer(screen_position, _pick_charged_depth()), Shape.NORMAL,
+				_burst_charged.bind(charge), lerpf(3.2, 5.5, charge))
+	else:
 		_launch(_under_pointer(screen_position, _pick_click_depth()))
+	_rockets[-1].santa_reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
 
 
 ## A rocket that flies along the line drawn on the screen, as fast as it was drawn,
 ## and bursts at its end.
-func launch_along(screen_from: Vector2, screen_to: Vector2, seconds: float) -> void:
+func launch_along(screen_from: Vector2, screen_to: Vector2, seconds: float, charge := 0.0) -> void:
 	if not _accepts_click():
 		return
-	var z := _pick_click_depth()
+	var z := _pick_charged_depth() if charge > 0.0 else _pick_click_depth()
 	var from := _under_pointer(screen_from, z)
 	var target := _under_pointer(screen_to, z)
 	# Fast and heavy like a comet, so gravity hardly bends the line.
 	var duration := clampf(seconds, 0.35, 1.8)
-	_fly(Kind.COMET, from, target, duration, 3.4, Shape.NORMAL)
+	_fly(Kind.COMET, from, target, duration, lerpf(3.4, 6.0, charge), Shape.NORMAL,
+			_burst_charged.bind(charge) if charge > 0.0 else Callable())
+	_rockets[-1].santa_reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
+
+
+## Whether the sky is open for clicks: not before the first rocket nor in the quiet
+## moment before the minute.
+func is_open() -> bool:
+	return running and now >= _opening and not _is_quiet()
+
+
+## Called on every frame while a rocket is being charged: sparks rush to the pointer
+## from around it, from farther away and hotter as the charge grows.
+func show_charge(screen_position: Vector2, charge: float, delta: float) -> void:
+	var at := _under_pointer(screen_position, 60.0)
+	var color := GOLD.lerp(Color(1.0, 0.95, 0.85), charge)
+	_charge_sparks += minf(delta, 0.05) * CHARGE_SPARKS
+	while _charge_sparks >= 1.0:
+		_charge_sparks -= 1.0
+		var angle := randf() * TAU
+		var out := Vector3(cos(angle), sin(angle), 0.0) * lerpf(50.0, 130.0, charge) * randf_range(0.8, 1.2)
+		var life := randf_range(0.3, 0.45)
+		var v := Ballistics.velocity_to_reach(at + out, at, DRAG[Kind.EMBER], GRAVITY[Kind.EMBER], life)
+		# Bright until they arrive.
+		var index := _spawn(Kind.EMBER, at + out, v, now, life * 2.0, color, lerpf(1.4, 2.6, charge))
+		_end[index] = life
+		_write_motion(index)
+		if randf() < 0.3:
+			_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.28, color * 0.45, lerpf(8.0, 30.0, charge))
+
+
+## A ring of sparks tells that the rocket will not get any stronger.
+func show_full_charge(screen_position: Vector2) -> void:
+	var at := _under_pointer(screen_position, 60.0)
+	for i in 48:
+		var angle := TAU * i / 48.0
+		_spawn(Kind.EMBER, at, Vector3(cos(angle), sin(angle), 0.0) * 380.0, now, 0.6, Color(1.0, 0.9, 0.7), 2.4)
+	_spawn(Kind.FLASH, at, Vector3.ZERO, now, 0.35, Color(1.0, 0.95, 0.85), 45.0)
+
+
+## Drops presents if Santa is at this place. Returns whether he was hit.
+func hit_santa(screen_position: Vector2) -> bool:
+	if not is_open() or not santa.is_hit(screen_position):
+		return false
+	_drop_gifts()
+	return true
+
+
+func _drop_gifts() -> void:
+	if now - _last_gifts < GIFT_PAUSE:
+		return
+	_last_gifts = now
+	var zoom := _scale * _perspective(Gifts.DEPTH)
+	_gifts.drop(_under_pointer(santa.sack_position(), Gifts.DEPTH),
+			Vector3(santa.velocity.x, santa.velocity.y, 0.0) / zoom)
 
 
 func _accepts_click() -> bool:
-	if now < _opening or _is_quiet() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
+	if not is_open() or now - _last_click < 0.12 or _rockets.size() >= MAX_ROCKETS:
 		return false
 	_last_click = now
 	return true
@@ -272,6 +348,15 @@ func _accepts_click() -> bool:
 
 func _pick_click_depth() -> float:
 	return randf_range(70.0, 130.0) if randf() < 0.5 else randf_range(-420.0, -200.0)
+
+
+## Large shells open behind the text, which stands out against them.
+func _pick_charged_depth() -> float:
+	return randf_range(-280.0, -200.0)
+
+
+func _to_screen(at: Vector3) -> Vector2:
+	return _view * 0.5 + Vector2(at.x, at.y) * _scale * _perspective(at.z)
 
 
 ## Undoes the perspective, so that things appear exactly under the pointer.
@@ -308,6 +393,7 @@ func _process(delta: float) -> void:
 			_launch(_pick_target())
 			_next_launch = now + (0.35 if randf() < 0.18 else randf_range(1.1, 2.3))
 	_update_rockets()
+	_gifts.advance()
 	_update_impacts()
 	_update_crackles()
 	_trim_pool()
@@ -579,11 +665,11 @@ func _pick_heart_target() -> Vector3:
 
 
 ## `burst` replaces the usual burst when given; it gets the position.
-func _launch(target: Vector3, shape := Shape.NORMAL, burst := Callable()) -> void:
+func _launch(target: Vector3, shape := Shape.NORMAL, burst := Callable(), size := 2.6) -> void:
 	var duration := randf_range(1.7, 2.3)
 	var bottom := _view.y / _scale * 0.5 / _perspective(target.z) + 30.0
 	var from := Vector3(target.x + randf_range(-130.0, 130.0), bottom, target.z)
-	_fly(Kind.ROCKET, from, target, duration, 2.6, shape, burst)
+	_fly(Kind.ROCKET, from, target, duration, size, shape, burst)
 
 
 func _fly(kind: Kind, from: Vector3, target: Vector3, duration: float, size: float, shape: Shape,
@@ -644,6 +730,10 @@ func _update_rockets() -> void:
 			var shape: Shape = _rockets[i].shape
 			var burst: Callable = _rockets[i].burst
 			_carry = _rockets[i].carry
+			# Only the rockets of the viewer have a reach.
+			var santa_reach: float = _rockets[i].get("santa_reach", 0.0) * _scale
+			if santa.flying and _to_screen(target).distance_to(santa.position) < santa_reach:
+				_drop_gifts()
 			_rockets.remove_at(i)
 			if burst.is_valid():
 				burst.call(target)
@@ -717,6 +807,33 @@ func _burst(at: Vector3) -> void:
 
 	_flash(at, color, color.lerp(second, 0.35), life * 0.5)
 	shell_burst.emit(clampf(radius / 440.0, 0.5, 1.0), 1.0 - at.z / 600.0)
+
+
+## The shell of a charged rocket. It grows with the charge from the size of a large
+## ordinary shell almost to that of the minute, and gets more layers on the way.
+func _burst_charged(at: Vector3, charge: float) -> void:
+	var half := _view / _scale * 0.5
+	var radius := lerpf(440.0, clampf(minf(half.x, half.y) * 1.4, 560.0, 700.0), charge)
+	var colors := PALETTE.duplicate()
+	colors.shuffle()
+	var kind: Kind = [Kind.PEONY, Kind.CHRYSANTHEMUM, Kind.WILLOW].pick_random()
+	var outer: Color = GOLD if kind == Kind.WILLOW else colors[0]
+	var life := lerpf(2.2, 3.2, charge)
+	var size := lerpf(1.05, 1.5, charge)
+	var count := int(lerpf(150.0, 240.0, charge))
+	for i in count:
+		_star(kind, at, _sphere_direction(i, count) * radius * DRAG[kind] * randf_range(0.93, 1.05), life, outer, size)
+	var middle := int(lerpf(60.0, 130.0, charge))
+	for i in middle:
+		_star(Kind.PEONY, at, _sphere_direction(i, middle) * radius * 0.62 * DRAG[Kind.PEONY], life * 0.85, colors[1], size)
+	if charge > 0.5:
+		var core := int(charge * 80.0)
+		for i in core:
+			_star(Kind.CRACKLE, at, _sphere_direction(i, core) * radius * 0.35 * DRAG[Kind.CRACKLE],
+					life * 0.75, Color(1.0, 0.95, 0.85), size)
+	_flash(at, outer, outer.lerp(colors[1], 0.3), life * 0.55, lerpf(1.0, 1.7, charge), lerpf(1.0, 1.5, charge),
+			lerpf(1.1, 2.3, charge))
+	shell_burst.emit(lerpf(1.0, 1.6, charge), 1.0 - at.z / 600.0)
 
 
 ## Every star has the same drag, so a flat heart of start velocities keeps its

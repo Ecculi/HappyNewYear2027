@@ -86,7 +86,9 @@ func comet() -> void:
 
 func boom(strength: float, distance: float) -> void:
 	await get_tree().create_timer(0.18 * distance).timeout
-	_play(BOOMS.pick_random(), -8.0 + linear_to_db(strength) - 4.0 * distance, randf_range(0.8, 1.15))
+	# The largest shells, from charged rockets, also sound deeper.
+	_play(BOOMS.pick_random(), -8.0 + linear_to_db(strength) - 4.0 * distance,
+			randf_range(0.8, 1.15) / maxf(strength, 1.0))
 
 
 ## The big one on the minute: deep, close and without delay.

@@ -16,6 +16,9 @@ const BODY_CORNER := Vector2(200, 170)
 const ARM_CORNER := Vector2(480, 232)
 const SHOULDER := Vector2(498, 318)
 const TAIL := Vector2(235, 500)
+const SACK := Vector2(315, 300)
+# Santa is small and on the move, so a click this close (in screen units) hits too.
+const HIT_MARGIN := 40.0
 
 # The legs of the reindeer, in pixels of the body drawing. Each reaches up under the
 # body, which hides the joint. `swing` is the angle from the stretched pose of the
@@ -36,6 +39,8 @@ const LEGS: Array[Dictionary] = [
 ]
 
 var flying := false
+## On the screen, per second.
+var velocity := Vector2.ZERO
 
 var _material := ShaderMaterial.new()
 var _arm := Sprite2D.new()
@@ -107,9 +112,22 @@ func layout(view: Vector2, sky_height: float) -> void:
 	_sky_height = sky_height
 
 
+func is_hit(at: Vector2) -> bool:
+	return flying and Rect2(BODY_CORNER - CENTER, SIZE).grow(HIT_MARGIN / absf(scale.y)) \
+			.has_point(transform.affine_inverse() * at)
+
+
+## Where the sack of presents is on the screen.
+func sack_position() -> Vector2:
+	return transform * (SACK - CENTER)
+
+
+## The presents that fall from the sleigh are lit in the same way.
+func light_material() -> ShaderMaterial:
+	return _material
+
+
 func set_lights(positions: PackedVector4Array, colors: PackedVector4Array, count: int) -> void:
-	if not visible:
-		return
 	_material.set_shader_parameter("light_pos", positions)
 	_material.set_shader_parameter("light_color", colors)
 	_material.set_shader_parameter("light_count", count)
@@ -143,6 +161,7 @@ func advance(delta: float) -> void:
 	scale = Vector2(size * _direction, size)
 	# Tilt along the direction of flight.
 	var speed := Vector2(_direction * travel / FLIGHT_SECONDS, cos(phase) * 1.5 * swing)
+	velocity = speed
 	rotation = _direction * atan2(speed.y, absf(speed.x))
 	_arm.rotation = 0.05 + sin(_time * 7.5) * 0.3
 	# A flying gallop: all legs gather under the body and stretch out again.
