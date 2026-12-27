@@ -146,12 +146,6 @@ func _init() -> void:
 	_check("the flare stays lit", poured._lights.size() == Fireworks.MAX_LIGHTS and poured._lights[0].has("burn"))
 	poured.free()
 
-	# A star of the ghost shell is never lit twice at the same time.
-	for i in 11:
-		var phases := Shells.ghost_phases(i / 10.0)
-		for j in phases.size():
-			_check("ghost phase", phases[j].y - phases[j].x > 0.3 and (j == 0 or phases[j].x >= phases[j - 1].y))
-
 	# The stars of the big shell all turn into one colour, a new one every time.
 	var big := Fireworks.new()
 	for pool in [big._p0, big._v0, big._birth, big._end, big._kind, big._color]:

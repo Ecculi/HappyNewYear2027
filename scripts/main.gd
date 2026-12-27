@@ -94,7 +94,7 @@ func _ready() -> void:
 	for i in pieces.size():
 		pieces[i].visible = _debug
 		pieces[i].pressed.connect(_fireworks.preview_showpiece.bind(i))
-	var shells := {%Ghost: Shells.Type.GHOST, %Flowers: Shells.Type.THOUSAND_FLOWERS}
+	var shells := {%Flowers: Shells.Type.THOUSAND_FLOWERS}
 	for button: Button in shells:
 		button.visible = _debug
 		button.pressed.connect(_fireworks.preview_shell.bind(shells[button]))
