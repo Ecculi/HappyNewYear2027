@@ -87,6 +87,10 @@ func _ready() -> void:
 	%Barrage.pressed.connect(_fireworks.preview_barrage)
 	%Rainbows.visible = _debug
 	%Rainbows.pressed.connect(_fireworks.preview_rainbows)
+	%Fortunes.visible = _debug
+	%Fortunes.pressed.connect(_fireworks.preview_fortunes)
+	%YearRockets.visible = _debug
+	%YearRockets.pressed.connect(_fireworks.preview_year_rockets)
 	_salvo.visible = _debug
 	_salvo.pressed.connect(_fireworks.preview_salvo)
 	_corkscrew.visible = _debug

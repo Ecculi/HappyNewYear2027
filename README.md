@@ -41,11 +41,17 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   kellotauluun.
 - Vuodenvaihteessa on oma ohjelma katsojan paikallisen kellon mukaan. Viimeisen tunnin
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
-  tehdyin numeroin, vanhan vuoden luku hajoaa keskiyöllä kipinöiksi ja kipinät
+  tehdyin numeroin, jotka vajoavat palaessaan, ja keskiyöllä räjähdyksen kipinät
   kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus
   ja lopuksi minuutin mittainen hurja rakettitykitys: satoja raketteja viuhkoina, pyyhkäisyinä,
   ristituleen ja riveinä, koko ajan kiihtyen viimeiseen jättiräjähdykseen asti,
   jonka jälkeen taivaalle aukeaa vielä tusina sateenkaaren väristä pommia.
+- Tykityksen jälkeen arvotaan uuden vuoden ennustukset: neljä emojia leijuu pienillä
+  laskuvarjoilla ruudun yläreunasta alas. Useimmat ovat hyviä, ja huonoja tulee enintään yksi.
+  Raketit lentävät samalla tavalliseen tapaan. Kun varjon ampuu alas omalla raketilla,
+  taivaalta arvotaan uusi tilalle.
+- Lopuksi neljä rakettia nousee peräkkäin, ja kukin räjähtää yhdeksi uuden vuosiluvun
+  numeroksi: 2, 0, 2 ja 7. Numeroiden kipinät alkavat heti vajota alas.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
@@ -70,7 +76,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
-ohjelman, rakettitykityksen ja sen lopun, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
+ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
 roomalaiset kynttilät, tuhat kukkaa ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
@@ -93,6 +99,8 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
 | `scripts/barrage.gd` | Vuodenvaihteen päättävä minuutin rakettitykitys |
+| `scripts/fortunes.gd` | Uuden vuoden ennustukset: emojit ja laskuvarjot |
+| `scripts/year_rockets.gd` | Neljä rakettia, jotka kirjoittavat uuden vuosiluvun |
 | `scripts/world_year.gd` | Uusivuosi maailmalla: paikat, lippujen värit ja tähtikirjaimet |
 | `scripts/showpieces.gd` | Vesiputous, maapatteri, perhonen ja lumihiutale, hyrrä, suutari, laskuvarjosoihdut ja roomalaiset kynttilät |
 | `scripts/text_fire.gd`, `shaders/text_fire.gdshader` | Syttyvä ja palava teksti |

@@ -11,7 +11,7 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 26;
+const int KINDS = 27;
 const int LIGHTS = 12;
 const int CRACKLE = 3;
 const int FLASH = 7;
@@ -23,6 +23,8 @@ const int STROBE = 17;
 const int CORKSCREW = 19;
 const int DRIP = 20;
 const int SMOKE = 21;
+// Sparks of the figures of the new year.
+const int FIGURE = 26;
 
 uniform float now;
 uniform vec2 center;
@@ -93,6 +95,11 @@ void vertex() {
 	float seed = fract(INSTANCE_CUSTOM.w);
 	float k = kind_drag[kind];
 	float g = kind_gravity[kind];
+	if (kind == FIGURE) {
+		// Lighter and heavier sparks sink at different speeds. They never hit the text,
+		// so the CPU need not know.
+		g *= mix(0.65, 1.35, seed);
+	}
 	float trail = kind_trail[kind];
 	bool dusty = kind == DUST || kind == SWIRL_DUST || kind == DRIP;
 	float turn = kind == CORKSCREW ? (seed > 0.5 ? 1.0 : -1.0) : 0.0;

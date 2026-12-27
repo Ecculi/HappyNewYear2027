@@ -18,14 +18,14 @@ signal rocket_fizzled
 signal giant_burst
 signal candle_popped
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0]
-const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0]
+const TRAIL: PackedFloat32Array = [0.16, 0.5, 1.15, 0.2, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
 
 const CAMERA_DISTANCE := 1400.0
 const POOL_SIZE := 10048
@@ -70,7 +70,7 @@ const GOLD := Color(1.0, 0.62, 0.22)
 const CHARGE_SPARKS := 70.0
 # Santa cannot be hit again sooner than this.
 const GIFT_PAUSE := 0.5
-# A rocket of the viewer hits Santa when it bursts this close to him, in world units:
+# A rocket of the viewer hits Santa or a parachute that is this close to its burst, in world units:
 # an ordinary one and a fully charged one.
 const SANTA_REACH := 200.0
 const CHARGED_SANTA_REACH := 350.0
@@ -104,6 +104,8 @@ var _mask_viewport := SubViewport.new()
 var _mask_text := TextLayer.new()
 var _shells := Shells.new(self)
 var _gifts := Gifts.new(self)
+var _fortunes := Fortunes.new(self)
+var _year_rockets := YearRockets.new(self)
 
 var _message := ""
 var _view := Vector2(1280, 720)
@@ -216,6 +218,7 @@ func _ready() -> void:
 	add_child(_snow_cover)
 	add_child(_text_fire)
 	add_child(_embers)
+	add_child(_fortunes)
 	_add_star_layer(_front_material, 1.0)
 	add_child(_snow.front)
 
@@ -235,6 +238,7 @@ func start(message: String) -> void:
 	_rockets.clear()
 	_volleys.clear()
 	_gifts.clear()
+	_fortunes.clear()
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
@@ -281,6 +285,7 @@ func stop() -> void:
 	_embers.clear()
 	_snow_cover.clear()
 	_gifts.clear()
+	_fortunes.clear()
 	santa.stop()
 
 
@@ -314,7 +319,8 @@ func launch_at(screen_position: Vector2, charge := 0.0) -> void:
 				_burst_charged.bind(charge), lerpf(3.2, 5.5, charge))
 	else:
 		_launch(_under_pointer(screen_position, _pick_click_depth()))
-	_rockets[-1].santa_reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
+	_rockets[-1].reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
+	_rockets[-1].prey = _fortunes.under(screen_position)
 
 
 ## A rocket that flies along the line drawn on the screen, as fast as it was drawn,
@@ -329,7 +335,8 @@ func launch_along(screen_from: Vector2, screen_to: Vector2, seconds: float, char
 	var duration := clampf(seconds, 0.35, 1.8)
 	_fly(Kind.COMET, from, target, duration, lerpf(3.4, 6.0, charge), Shape.NORMAL,
 			_burst_charged.bind(charge) if charge > 0.0 else Callable())
-	_rockets[-1].santa_reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
+	_rockets[-1].reach = lerpf(SANTA_REACH, CHARGED_SANTA_REACH, charge)
+	_rockets[-1].prey = _fortunes.under(screen_to)
 
 
 ## Whether the sky is open for clicks: not before the first rocket nor in the quiet
@@ -452,6 +459,7 @@ func _process(delta: float) -> void:
 		_next_launch = now + (_next_launch - now) * pace
 	_update_rockets()
 	_gifts.advance()
+	_fortunes.advance()
 	_update_impacts()
 	_update_crackles()
 	_update_color_changes()
@@ -549,6 +557,20 @@ func preview_rainbows() -> void:
 	if running:
 		_volleys.clear()
 		_midnight.preview(clock.call(), Midnight.BARRAGE_END - 5.0)
+
+
+## For testing: the fortunes that float down after the barrage, right now.
+func preview_fortunes() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.FORTUNES_FROM - 0.5)
+
+
+## For testing: the four rockets that write the new year, right now.
+func preview_year_rockets() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.YEAR_ROCKETS_FROM - 0.5)
 
 
 ## For testing: the next place where the year changes, right now.
@@ -889,9 +911,11 @@ func _update_rockets() -> void:
 			var burst: Callable = _rockets[i].burst
 			_carry = _rockets[i].carry
 			# Only the rockets of the viewer have a reach.
-			var santa_reach: float = _rockets[i].get("santa_reach", 0.0) * _scale
-			if santa.flying and _to_screen(target).distance_to(santa.position) < santa_reach:
+			var reach: float = _rockets[i].get("reach", 0.0) * _scale
+			if santa.flying and _to_screen(target).distance_to(santa.position) < reach:
 				_drop_gifts()
+			if reach > 0.0:
+				_fortunes.hit(_to_screen(target), reach, _rockets[i].prey)
 			_rockets.remove_at(i)
 			if burst.is_valid():
 				burst.call(target)

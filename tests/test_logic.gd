@@ -73,22 +73,23 @@ func _init() -> void:
 		_check("year at %d" % offset, midnight._year == 2027 and absf(midnight.age(strike + offset) - offset) < 0.01)
 	_check("active", midnight.is_counting(strike - 3.0) and midnight.is_active(strike + 60.0)
 			and not midnight.is_active(strike - 60.0) and midnight.is_active(strike + 200.0)
-			and not midnight.is_active(strike + 230.0))
+			and not midnight.is_active(strike + Midnight.END + 1.0))
 	_check("ordinary pace", midnight.pace(strike - 7200.0) == 1.0 and midnight.pace(strike + 7200.0) == 1.0)
 	_check("busier towards midnight", midnight.pace(strike - 60.0) < midnight.pace(strike - 1800.0))
 	var fired: Array[float] = []
 	for event in midnight._program:
 		event.action = func() -> void: fired.append(event.time)
 	midnight.begin(strike - 11.6)
-	midnight._old_year.append(0)
 	_give_pool(show)
-	for i in 2300:
+	for i in int((Midnight.END + 12.0) * 10.0):
 		show.now += 0.1
 		midnight.advance(strike - 11.6 + i * 0.1)
 	_check("every event once: %d" % fired.size(), fired.size() == midnight._program.size())
 	_check("rockets of the barrage: %d" % midnight._barrage._count, midnight._barrage._count > 500)
 	_check("the barrage speeds up", Barrage.rate(0.0) < Barrage.rate(40.0) and Barrage.rate(40.0) < Barrage.rate(55.0))
 	_check("ordinary rockets wait for the barrage", show._next_launch > 0.0 and show._rockets.is_empty())
+	_check("fortunes after the rainbows", Midnight.FORTUNES_FROM in fired
+			and fired.max() == Midnight.YEAR_ROCKETS_FROM and Midnight.YEAR_ROCKETS_FROM >= Midnight.FORTUNES_FROM + Fortunes.SECONDS)
 	fired.clear()
 	midnight.begin(strike - 60.0)
 	midnight.advance(strike + 63.0)
@@ -268,6 +269,91 @@ func _init() -> void:
 	for i in even.size():
 		widest_gap = maxf(widest_gap, even[i].distance_to(even[(i + 1) % even.size()]))
 	_check("even points: %d, gap %.2f" % [even.size(), widest_gap], even.size() > 40 and widest_gap < 2.01)
+
+	# The font of the show can draw every one of the fortunes.
+	var unique := {}
+	var server := TextServerManager.get_primary_interface()
+	var emoji_rid: RID = Fireworks.EMOJI.get_rids()[0]
+	var size := Vector2i(Fortunes.FONT_SIZE, 0)
+	var fortunes := Fortunes.GOOD + Fortunes.NEUTRAL + Fortunes.BAD
+	for emoji: String in fortunes:
+		unique[emoji] = true
+		var glyph := server.font_get_glyph_index(emoji_rid, size.x, emoji.unicode_at(0), 0)
+		server.font_render_glyph(emoji_rid, size, glyph)
+		var drawn := server.font_get_glyph_size(emoji_rid, size, glyph)
+		_check("emoji %s U+%X" % [emoji, emoji.unicode_at(0)], emoji.length() == 1
+				and Fireworks.EMOJI.has_char(emoji.unicode_at(0)) and glyph != 0 and drawn.x > 20.0 and drawn.y > 20.0)
+	_check("a missing emoji would be noticed", not Fireworks.EMOJI.has_char(0x10FFFF))
+	_check("every fortune once: %d" % unique.size(), unique.size() == 101 and fortunes.size() == 101 and "💩" in unique)
+	var bad_draws := 0
+	for i in 2000:
+		var lots := Fortunes.draw_lots()
+		var bad := lots.filter(func(one: String) -> bool: return one in Fortunes.BAD).size()
+		var good := lots.filter(func(one: String) -> bool: return one in Fortunes.GOOD).size()
+		bad_draws += bad
+		_check("at most one bad fortune, mostly good ones", bad <= 1 and good >= 2)
+		_check("four different fortunes", lots.size() == 4 and lots.all(func(one: String) -> bool: return lots.count(one) == 1))
+	_check("bad fortunes come at times: %d" % bad_draws, bad_draws > 500 and bad_draws < 900)
+	# They start above the screen, end below it and stay inside its sides.
+	for half: Vector2 in [Vector2(350.0, 760.0), Vector2(889.0, 500.0)]:
+		var tall := Fortunes.size_for(half.x)
+		_check("starts out of sight", Fortunes.place(0, 0.0, half).y + Fortunes.LINES * tall < -half.y)
+		_check("ends out of sight", Fortunes.place(0, Fortunes.FALL_SECONDS, half).y - Fortunes.TOP * tall >= half.y - 0.1)
+		_check("fits the screen", Fortunes.place(3, 5.0, half).x + tall * 0.9 < half.x)
+	var lottery := Fireworks.new()
+	lottery._fortunes.launch()
+	_check("four fall", lottery._fortunes._falling.size() == 4)
+	# A rocket of the viewer shoots one down, and a new one comes from the top.
+	lottery._view = Vector2(1280, 720)
+	lottery._scale = 0.72
+	_give_pool(lottery)
+	_check("not hit before they come", not lottery._fortunes.hit(Vector2(640, 0), 100.0))
+	lottery.now += 7.0
+	for i in 300:
+		var falling := lottery._fortunes._falling
+		var column := i % 4
+		falling[column].birth = lottery.now - 7.0
+		var old: String = falling[column].emoji
+		var others := falling.map(func(one: Dictionary) -> String: return one.emoji)
+		var at := lottery._fortunes._middle(falling[column])
+		_check("hit", lottery._fortunes.hit(at + Vector2(40.0, 40.0), Fireworks.SANTA_REACH * lottery._scale))
+		var after := lottery._fortunes._falling.map(func(one: Dictionary) -> String: return one.emoji)
+		others.remove_at(column)
+		var new: String = after.pop_at(column)
+		_check("only the closest is replaced", after == others and new != old and new not in others)
+		_check("the new one starts later", falling[column].birth > lottery.now)
+		_check("still at most one bad", (after + [new]).filter(func(one: String) -> bool: return one in Fortunes.BAD).size() <= 1)
+	var aimed := lottery._fortunes._falling[2]
+	aimed.birth = lottery.now - 5.0
+	_check("aimed at one", is_same(lottery._fortunes.under(lottery._fortunes._middle(aimed)), aimed))
+	lottery.now += 1.5
+	lottery._fortunes.hit(lottery._fortunes._middle(lottery._fortunes._falling[1]), 200.0, aimed)
+	_check("the one aimed at is hit", not is_same(lottery._fortunes._falling[2], aimed))
+	_check("a miss", not lottery._fortunes.hit(Vector2(-500, -500), 100.0))
+	lottery.now += Fortunes.SECONDS
+	lottery._fortunes.advance()
+	_check("all have landed", lottery._fortunes._falling.is_empty())
+	# Four rockets one after another, one for each figure of the year.
+	var bursts: Array[float] = []
+	lottery.shell_burst.connect(func(_strength: float, _distance: float) -> void: bursts.append(lottery.now))
+	var lit := lottery.now
+	lottery._year_rockets.launch(2027)
+	while lottery.now < lit + YearRockets.SECONDS:
+		lottery.now += 1.0 / 60.0
+		lottery._update_volleys()
+		lottery._update_rockets()
+	_check("four bursts in turn: %s" % [bursts], bursts.size() == 4 and lottery._rockets.is_empty()
+			and range(3).all(func(i: int) -> bool: return absf(bursts[i + 1] - bursts[i] - YearRockets.GAP) < 0.05))
+	for half: Vector2 in [Vector2(350.0, 660.0), Vector2(889.0, 500.0)]:
+		_check("the year fits the screen", YearRockets.target(3, 4, half).x + YearRockets.figure_height(half) * 0.32 < half.x)
+	for table in [Fireworks.DRAG, Fireworks.GRAVITY, Fireworks.TRAIL]:
+		_check("every kind has its numbers", table.size() == Fireworks.Kind.size())
+	var times := range(500).map(func(_i: int) -> float: return Midnight.burn_time(1.0, 2.0))
+	_check("sparks go out at different times", times.min() >= 1.0 and times.min() < 1.3 and times.max() > 1.9 and times.max() <= 2.0)
+	# The sparks sink from the very beginning.
+	var spark := Ballistics.position(Vector3.ZERO, Vector3.ZERO, Fireworks.DRAG[YearRockets.KIND], Fireworks.GRAVITY[YearRockets.KIND], 1.0)
+	_check("the figures sink: %.0f" % spark.y, spark.y > 25.0)
+	lottery.free()
 
 	# Around the world: every place once, at its own midnight, and only then.
 	var new_year := Midnight.start_of(2027)
