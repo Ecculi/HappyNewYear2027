@@ -16,6 +16,11 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   ja räjähtää siellä. Mitä nopeammin viivan piirtää, sitä kovempaa raketti lentää ja sitä
   pidemmälle räjähdyksen tähdet jatkavat lentosuuntaan.
 - Harvakseltaan nousee raketti, joka räjähtää sydämeksi tai pyöriväksi spiraaliksi.
+- Harvinaisempia numeroita ovat hopeinen vesiputous, joka valuu kirjainten yläreunasta,
+  maapatteri, joka ampuu komeettoja viuhkana vasemmalta oikealle ja takaisin, perhoseksi
+  tai lumihiutaleeksi räjähtävä raketti sekä hyrrä, joka sinkoaa kipinöitä ja sammuu hitaasti.
+- Hyvin harvoin nousee suutari: se vain pihahtaa ja putoaa, mutta räjähtää sekunnin päästä
+  jättimäisenä.
 - Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
@@ -50,7 +55,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 Esityksen aikana ei näy nappeja. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
-ohjelman, 12 minuutin raketit, kierreraketit ja joulupukin.
+ohjelman, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
+perhosen tai lumihiutaleen, hyrrän, suutarin ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Julkaisu
@@ -70,6 +76,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
+| `scripts/showpieces.gd` | Vesiputous, maapatteri, perhonen ja lumihiutale, hyrrä ja suutari |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/gifts.gd` | Reestä putoavat lahjat |
 | `scripts/aurora.gd`, `shaders/aurora.gdshader` | Revontulet (RuneDraughtin taivaasta) |

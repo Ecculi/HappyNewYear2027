@@ -11,7 +11,7 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 23;
+const int KINDS = 24;
 const int LIGHTS = 12;
 const int CRACKLE = 3;
 const int FLASH = 7;

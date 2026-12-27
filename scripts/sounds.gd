@@ -16,6 +16,9 @@ const SPIRAL := preload("res://audio/spiral.wav")
 const BOOMS: Array[AudioStream] = [preload("res://audio/boom1.wav"), preload("res://audio/boom2.wav")]
 const CRACKLE := preload("res://audio/crackle.wav")
 const HIT := preload("res://audio/hit.wav")
+const WATERFALL := preload("res://audio/waterfall.wav")
+const WHEEL := preload("res://audio/wheel.wav")
+const FIZZLE := preload("res://audio/fizzle.wav")
 
 var muted := false:
 	set(value):
@@ -91,10 +94,22 @@ func boom(strength: float, distance: float) -> void:
 			randf_range(0.8, 1.15) / maxf(strength, 1.0))
 
 
-## The big one on the minute: deep, close and without delay.
+## The biggest ones, such as that of the minute: deep, close and without delay.
 func finale() -> void:
 	_play(BOOMS[1], 0.0, 0.6)
 	_play(BOOMS[0], -4.0, 0.85)
+
+
+func waterfall() -> void:
+	_play(WATERFALL, -19.0, 1.0)
+
+
+func wheel(distance: float) -> void:
+	_play(WHEEL, -17.0 - 4.0 * (distance - 1.0), 1.0)
+
+
+func fizzle() -> void:
+	_play(FIZZLE, -15.0, randf_range(0.95, 1.05))
 
 
 func crackle() -> void:
@@ -114,6 +129,11 @@ func hit() -> void:
 func _play(stream: AudioStream, volume: float, pitch: float) -> void:
 	if not _unlocked or muted:
 		return
+	# Skips players still in use, so that short sounds do not cut off a long one.
+	for i in _players.size():
+		if not _players[_next].playing:
+			break
+		_next = (_next + 1) % _players.size()
 	var player := _players[_next]
 	_next = (_next + 1) % _players.size()
 	player.stream = stream

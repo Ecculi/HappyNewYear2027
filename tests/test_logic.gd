@@ -112,6 +112,29 @@ func _init() -> void:
 	_check("holding charges", main._charge_after(1.0) > 0.0 and main._charge_after(2.0) > main._charge_after(1.0))
 	_check("the charge has a limit", main._charge_after(60.0) == 1.0)
 
+	# Every kind of star needs its flight parameters, on both sides.
+	var kinds := Fireworks.Kind.size()
+	_check("star kinds", Fireworks.DRAG.size() == kinds and Fireworks.GRAVITY.size() == kinds and Fireworks.TRAIL.size() == kinds)
+	_check("star kinds in the shader", FileAccess.get_file_as_string("res://shaders/stars.gdshader").contains("KINDS = %d;" % kinds))
+
+	# The waterfall pours from the topmost letter of every column, or from a wire.
+	var poured := Fireworks.new()
+	poured._view = Vector2(1000, 1000)
+	poured._mask_size = Vector2i(500, 500)
+	poured._mask.resize(500 * 500)
+	var pieces := poured._showpieces
+	_check("wire without a text", pieces._upper_edge().size() == Showpieces.EDGE_COLUMNS)
+	poured._message = "x"
+	for y in range(200, 300):
+		for x in range(100, 400):
+			poured._mask[y * 500 + x] = 255 if x < 200 or y >= 250 else 0
+	var edge := pieces._upper_edge()
+	_check("edge of the letters", edge.size() == 96 and edge[0].y == -100.0 and edge[-1].y == 0.0)
+	_check("edge stays on the letters", edge[0].x >= -300.0 and edge[-1].x <= 300.0)
+	for figure: Array in [Showpieces.butterfly(Color.RED, Color.BLUE), Showpieces.snowflake(Color.BLUE)]:
+		_check("figure fits", figure.all(func(star: Dictionary) -> bool: return star.at.length() < 1.1))
+	poured.free()
+
 	# Every greeting must be possible to write in the show.
 	var drawer := Fireworks.new()
 	root.add_child(drawer)

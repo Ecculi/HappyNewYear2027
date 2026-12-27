@@ -58,6 +58,10 @@ func _ready() -> void:
 	_fireworks.text_hit.connect(_sounds.hit)
 	_fireworks.comet_launched.connect(_sounds.comet)
 	_fireworks.minute_struck.connect(_sounds.finale)
+	_fireworks.giant_burst.connect(_sounds.finale)
+	_fireworks.waterfall_lit.connect(_sounds.waterfall)
+	_fireworks.wheel_lit.connect(_sounds.wheel)
+	_fireworks.rocket_fizzled.connect(_sounds.fizzle)
 	_add_flags()
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
@@ -81,6 +85,11 @@ func _ready() -> void:
 	_corkscrew.pressed.connect(_fireworks.preview_corkscrew)
 	_smile.visible = _debug
 	_smile.pressed.connect(_fireworks.preview_smile)
+	# In the order of Showpieces.Piece.
+	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud]
+	for i in pieces.size():
+		pieces[i].visible = _debug
+		pieces[i].pressed.connect(_fireworks.preview_showpiece.bind(i))
 	_santa.visible = _debug
 	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)

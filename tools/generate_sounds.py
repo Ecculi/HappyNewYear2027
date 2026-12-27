@@ -111,6 +111,53 @@ def spiral(seconds=3.2, turn=14.0):
     return out
 
 
+def waterfall(seconds=7.0):
+    """A soft, bright rustle that swells as the curtain spreads and then thins out."""
+    out, a, b, spark = [], 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        a += 0.6 * (random.uniform(-1, 1) - a)
+        b += 0.15 * (a - b)
+        if random.random() < 0.002:
+            spark = random.uniform(0.5, 2.0)
+        spark *= 0.994
+        envelope = min(t / 0.9, 1.0) * min((seconds - t) / 3.0, 1.0) ** 1.5
+        out.append((a - b) * (0.5 + spark) * envelope)
+    return out
+
+
+def wheel(seconds=5.6, turn=7.75, slowing=2.4):
+    """A spinning sun: a hiss with a throb that slows down like the wheel itself."""
+    out, a, b, phase = [], 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        left = 1 - t / seconds
+        speed = math.exp(-t / slowing)
+        a += (0.2 + 0.4 * speed) * (random.uniform(-1, 1) - a)
+        b += 0.05 * (a - b)
+        phase += 2 * math.pi * (350 + 650 * speed) / RATE
+        # Two nozzles pass the listener on every half turn.
+        throb = 0.6 + 0.4 * math.sin(2 * turn * slowing * (1 - speed))
+        envelope = min(t / 0.05, 1.0) * left ** 1.2
+        out.append(((a - b) * 1.5 + 0.12 * math.sin(phase)) * throb * envelope)
+    return out
+
+
+def fizzle(seconds=0.9):
+    """A shell that fails to open: a dull pop and a hiss that chokes."""
+    out, a, b, gate = [], 0.0, 0.0, 1.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        glide = t / seconds
+        a += (0.5 - 0.35 * glide) * (random.uniform(-1, 1) - a)
+        b += 0.06 * (a - b)
+        if i % 900 == 0:
+            gate = random.uniform(1 - glide, 1.0)
+        pop = 0.5 * math.sin(2 * math.pi * 130 * t) * math.exp(-t * 35)
+        out.append(pop + (a - b) * gate * min(t / 0.02, 1.0) * (1 - glide) ** 1.8)
+    return out
+
+
 def clicks(seconds, count, decay, spread):
     out = [0.0] * int(RATE * seconds)
     for _ in range(count):
@@ -137,3 +184,6 @@ save("whistle1.wav", whistle(1.9, 1300, 2600, 0.0, 0.25))
 save("whistle2.wav", whistle(2.0, 2200, 1500, 0.015, 0.15), 0.7)
 save("streak.wav", streak())
 save("spiral.wav", spiral())
+save("waterfall.wav", waterfall())
+save("wheel.wav", wheel())
+save("fizzle.wav", fizzle())

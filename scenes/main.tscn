@@ -230,6 +230,56 @@ focus_mode = 0
 text = "Näytä hymynaama"
 flat = true
 
+[node name="Waterfall" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä vesiputous"
+flat = true
+
+[node name="Battery" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä maapatteri"
+flat = true
+
+[node name="Figure" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä perhonen / lumihiutale"
+flat = true
+
+[node name="Wheel" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä hyrrä"
+flat = true
+
+[node name="Dud" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 40)
+focus_mode = 0
+text = "Näytä suutari"
+flat = true
+
 [node name="Santa" type="Button" parent="UI/Bar"]
 unique_name_in_owner = true
 visible = false
