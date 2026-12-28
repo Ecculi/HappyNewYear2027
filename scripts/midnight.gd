@@ -208,7 +208,8 @@ func _build_program() -> void:
 		_show._next_launch = _show.now + Barrage.FINISH_SECONDS)
 	# The ordinary rockets go on meanwhile, so that the text stands out against them.
 	_at(FORTUNES_FROM, func() -> void:
-		_show._fortunes.launch()
+		if not _show.wave_page:
+			_show._fortunes.launch()
 		_show._next_launch = _show.now)
 	_at(YEAR_ROCKETS_FROM - CALM_SECONDS, _calm_sky)
 	_at(YEAR_ROCKETS_FROM, _launch_year)

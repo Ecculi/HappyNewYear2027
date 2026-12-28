@@ -49,6 +49,27 @@ func _init() -> void:
 	_check("aurora by hand after a start", aurora.advance(300043.0))
 	aurora.free()
 
+	for path: String in ["/HappyNewYear2027/wave/", "/wave/index.html"]:
+		_check("logo page " + path, ShareLink.is_wave_path(path))
+	for path: String in ["/HappyNewYear2027/", "/HappyNewYear2027/index.html", "/"]:
+		_check("ordinary page " + path, not ShareLink.is_wave_path(path))
+
+	# The logo stays on the screen below the text, and is left out without one.
+	var layer := TextLayer.new()
+	layer.font = ThemeDB.fallback_font
+	layer.fit("Hei", Vector2(1280, 720))
+	_check("no logo on the ordinary page", not layer.logo_rect.has_area())
+	layer.with_logo = true
+	for area: Vector2 in [Vector2(1280, 720), Vector2(390, 844), Vector2(844, 390)]:
+		for message: String in ["Hei", "Hyvää uutta vuotta kaikille! ".repeat(6)]:
+			layer.fit(message, area)
+			var text_end := layer.bounds.position.y + layer._block_size(layer.lines, layer.font_size).y
+			_check("logo below %d letters on %s" % [message.length(), area], layer.logo_rect.has_area()
+					and layer.logo_rect.position.y >= text_end and Rect2(Vector2.ZERO, area).encloses(layer.bounds))
+	layer.fit("", Vector2(1280, 720))
+	_check("no logo without a text", not layer.logo_rect.has_area())
+	layer.free()
+
 	var show := Fireworks.new()
 	# Without a text the shells must not line up in the middle.
 	show._view = Vector2(1280, 720)
@@ -351,6 +372,13 @@ func _init() -> void:
 	var lottery := Fireworks.new()
 	lottery._fortunes.launch()
 	_check("four fall", lottery._fortunes._falling.size() == 4)
+	for wave: bool in [true, false]:
+		lottery.wave_page = wave
+		lottery._fortunes.clear()
+		for event in lottery._midnight._program:
+			if event.time == Midnight.FORTUNES_FROM:
+				event.action.call()
+		_check("fortunes only on the ordinary page", lottery._fortunes._falling.is_empty() == wave)
 	# A rocket of the viewer shoots one down, and a new one comes from the top.
 	lottery._view = Vector2(1280, 720)
 	lottery._scale = 0.72

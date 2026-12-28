@@ -66,6 +66,10 @@ func _ready() -> void:
 	_fireworks.rocket_fizzled.connect(_sounds.fizzle)
 	_fireworks.candle_popped.connect(_sounds.candle)
 	_fireworks.screen_struck.connect(_sounds.knock)
+	if ShareLink.is_wave_page():
+		_fireworks.use_wave_page()
+		# The engine replaces the title of the page when it starts.
+		get_window().title = "Wave Company – Hyvää uutta vuotta 2027"
 	_add_flags()
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
@@ -90,7 +94,7 @@ func _ready() -> void:
 	%Barrage.pressed.connect(_fireworks.preview_barrage)
 	%Rainbows.visible = _debug
 	%Rainbows.pressed.connect(_fireworks.preview_rainbows)
-	%Fortunes.visible = _debug
+	%Fortunes.visible = _debug and not _fireworks.wave_page
 	%Fortunes.pressed.connect(_fireworks.preview_fortunes)
 	%YearRockets.visible = _debug
 	%YearRockets.pressed.connect(_fireworks.preview_year_rockets)
@@ -111,7 +115,7 @@ func _ready() -> void:
 		button.pressed.connect(_fireworks.preview_shell.bind(shells[button]))
 	%ColorChangers.visible = _debug
 	%ColorChangers.pressed.connect(_fireworks.preview_color_changer)
-	_santa.visible = _debug
+	_santa.visible = _debug and not _fireworks.wave_page
 	_snow.visible = _debug
 	_snow.pressed.connect(_fireworks.toggle_snow)
 	_santa.pressed.connect(_fireworks.preview_santa)

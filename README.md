@@ -91,6 +91,14 @@ perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdu
 roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 Editorista ajettaessa napit näkyvät aina.
 
+## Logosivu
+
+Osoitteessa `/wave/` on sama ilotulitus, mutta tekstin alla näkyy siluettina Wave Companyn
+logo (`images/logo.svg`). Siellä tehdyt linkit avautuvat samalle sivulle; muut linkit
+näyttävät pelkän tekstin. Joulupukki ja ennustusten laskuvarjot puuttuvat logosivulta. Julkaisu luo sivun skriptillä `tools/write_wave_page.py`, ja se
+käyttää samaa moottoria ja samoja tiedostoja. Editorin ulkopuolella logon saa näkyviin
+komennolla `godot --path . -- --wave`.
+
 ## Julkaisu
 
 Jokainen push `main`-haaraan vie projektin webiin ja julkaisee sen
@@ -123,6 +131,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `shaders/text.gdshader` | Mustat kirjaimet ja soihtujen valo niiden pinnalla |
 | `shaders/sky.gdshader` | Räjähdysten valaisema savu tekstin takana |
 | `tools/generate_sounds.py` | Luo äänitiedostot |
+| `tools/write_wave_page.py` | Luo logosivun julkaisun yhteydessä |
 | `moottori/` | Asetukset, joilla sivun kevyt pelimoottori käännetään |
 | `tools/write_licenses.gd` | Kokoaa sivun lisenssitiedot julkaisun yhteydessä |
 | `tests/test_logic.gd` | Testit: `godot --headless --path . --script tests/test_logic.gd` |

@@ -89,6 +89,8 @@ const ORDINARY_OPENINGS := 4
 
 var running := false
 var santa := Santa.new()
+## See use_wave_page.
+var wave_page := false
 ## Wall clock in seconds; replaceable for tests.
 var clock: Callable = Time.get_unix_time_from_system
 ## Offset of the local time from UTC in seconds; full hours follow local time.
@@ -241,6 +243,14 @@ func _ready() -> void:
 	_layout()
 
 
+## The show of the page with the logo: the logo is below the text, and neither Santa nor
+## the fortunes come. Call before the start.
+func use_wave_page() -> void:
+	wave_page = true
+	_text.with_logo = true
+	_mask_text.with_logo = true
+
+
 ## An empty message gives a show without text.
 func start(message: String) -> void:
 	_message = message
@@ -275,7 +285,8 @@ func start(message: String) -> void:
 	running = true
 	_text.visible = true
 	_layout()
-	santa.reset()
+	if not wave_page:
+		santa.reset()
 
 
 ## Any number may open the show: the one that is drawn becomes due at once.

@@ -28,6 +28,18 @@ static func read_from_page() -> String:
 	return ""
 
 
+## The page with the logo has an address of its own; see tools/write_wave_page.py.
+## Elsewhere than on the web it is chosen with `-- --wave` on the command line.
+static func is_wave_page() -> bool:
+	if not OS.has_feature("web"):
+		return "--wave" in OS.get_cmdline_user_args()
+	return is_wave_path(str(JavaScriptBridge.eval("window.location.pathname", true)))
+
+
+static func is_wave_path(path: String) -> bool:
+	return path.trim_suffix("index.html").ends_with("/wave/")
+
+
 ## Whether the page was reloaded by hand; then it asks for a text even if the address
 ## has one. A link opened over the running page also reloads it, but leaves a mark
 ## (see html/head_include in export_presets.cfg).
