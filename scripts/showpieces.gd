@@ -224,6 +224,9 @@ func _launch_fire() -> void:
 
 
 func _light_text(at: Vector3) -> void:
+	# The letters may have been dropped while the rocket was on its way.
+	if _show._message.is_empty():
+		return
 	_show._text_fire.ignite(_show.now)
 	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD, 0.8, 0.5)
 	for delay: float in [1.2, 3.0, 5.0, 8.0, 11.0]:

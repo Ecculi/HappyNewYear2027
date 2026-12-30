@@ -113,6 +113,11 @@ func can_replay(clock: float) -> bool:
 	return days_until_over(clock, _show.time_zone) == 0
 
 
+## Whether the program is played as a replay or a test.
+func is_previewing() -> bool:
+	return _previewing
+
+
 func is_counting(clock: float) -> bool:
 	return age(clock) >= BEGIN and age(clock) < 0.0
 

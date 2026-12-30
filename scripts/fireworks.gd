@@ -120,6 +120,8 @@ var _year_rockets := YearRockets.new(self)
 var _screen_rocket := ScreenRocket.new(self)
 
 var _message := ""
+# The message whose letters were dropped off the screen; meanwhile there is no _message.
+var _hidden_message := ""
 var _view := Vector2(1280, 720)
 var _scale := 1.0
 var _mask := PackedByteArray()
@@ -209,6 +211,8 @@ func _ready() -> void:
 		ThemeDB.fallback_font.fallbacks = ThemeDB.fallback_font.fallbacks + [EMOJI] as Array[Font]
 	_text.font = font
 	_text.material = _text_material
+	_text.letter_dropped.connect(_on_letter_dropped)
+	_text.all_dropped.connect(_on_all_dropped)
 	_text_material.shader = preload("res://shaders/text.gdshader")
 	_mask_text.font = font
 	_mask_text.color = Color.WHITE
@@ -256,6 +260,8 @@ func use_wave_page() -> void:
 ## An empty message gives a show without text.
 func start(message: String) -> void:
 	_message = message
+	_hidden_message = ""
+	_text.settle()
 	_aurora.begin(clock.call())
 	_snow.begin(clock.call())
 	_text_fire.clear()
@@ -318,6 +324,30 @@ func stop() -> void:
 	_fortunes.clear()
 	_screen_rocket.clear()
 	santa.stop()
+
+
+## The letters fall off the screen in a random order, or the text comes back.
+func toggle_text() -> void:
+	if not running:
+		return
+	if is_text_hidden():
+		_message = _hidden_message
+		_hidden_message = ""
+		_text.appear()
+		_layout()
+	elif not _message.is_empty():
+		_hidden_message = _message
+		_message = ""
+		# A mask that is still on its way would bring the letters back.
+		_mask_request += 1
+		_mask_viewport.size = Vector2i(2, 2)
+		_showpieces.forget_edge()
+		_text_fire.clear()
+		_text.drop_letters()
+
+
+func is_text_hidden() -> bool:
+	return not _hidden_message.is_empty()
 
 
 func toggle_aurora() -> void:
@@ -506,6 +536,7 @@ func _process(delta: float) -> void:
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	if running:
 		_snow.advance(clock.call())
+		_text.advance(minf(delta, 0.05))
 		_snow_cover.advance(minf(delta, 0.05), _snow.strength)
 		_text_fire.advance(minf(delta, 0.05), now)
 		_embers.advance(minf(delta, 0.05), now)
@@ -582,6 +613,11 @@ func can_replay_midnight() -> bool:
 	return running and _midnight.can_replay(clock.call())
 
 
+## Whether the turn of the year is being played once more.
+func is_replaying_midnight() -> bool:
+	return running and _midnight.is_previewing()
+
+
 ## For testing: starts the show again as if the new year had already come, or back in the
 ## present. The clock moves by whole days, so the time of day stays the same.
 func toggle_new_year() -> void:
@@ -596,7 +632,7 @@ func toggle_new_year() -> void:
 		_real_clock = real
 		clock = func() -> float: return real.call() + shift
 	stop()
-	start(_message)
+	start(_hidden_message if is_text_hidden() else _message)
 
 
 func is_new_year_simulated() -> bool:
@@ -1585,6 +1621,25 @@ func _update_mask() -> void:
 		_text_fire.set_mask(_mask, _mask_size, 1.0 / MASK_SCALE, _showpieces.edge_middle(), _text.font_size)
 	# The picture is not needed any more; free its memory.
 	_mask_viewport.size = Vector2i(2, 2)
+
+
+## The sparks fly through the place of a letter as soon as it has come loose.
+func _on_letter_dropped(rect: Rect2) -> void:
+	_clear_mask(Rect2(rect.position * MASK_SCALE, rect.size * MASK_SCALE))
+
+
+func _on_all_dropped() -> void:
+	_clear_mask(Rect2(Vector2.ZERO, _mask_size))
+
+
+func _clear_mask(rect: Rect2) -> void:
+	if _mask.is_empty():
+		return
+	var image := Image.create_from_data(_mask_size.x, _mask_size.y, false, Image.FORMAT_L8, _mask)
+	image.fill_rect(Rect2i(rect.grow(1.0)), Color.BLACK)
+	_mask = image.get_data()
+	_embers.remove_letter(_mask, rect.grow(3.0))
+	_snow_cover.remove_letter(_mask)
 
 
 func _random_direction() -> Vector3:

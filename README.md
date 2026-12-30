@@ -62,7 +62,10 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   Ohjelman jälkeen vuosilukuraketit nousevat uudestaan kahden minuutin välein.
 - Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
   valkoinen nappi, joka näyttää vuodenvaihteen uudestaan alusta. Painettuna se muuttuu
-  harmaaksi.
+  harmaaksi. Saman ohjelman käynnistää ylhäällä keskellä nappi **Aloita 2027 ilotulitus
+  show**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman ajan.
+- Kaiuttimen vieressä on nappi, joka pudottaa tekstin kirjaimet satunnaisessa järjestyksessä
+  pois näytöstä. Ilotulitus jatkuu ilman tekstiä, ja sama nappi tuo tekstin takaisin.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
@@ -84,7 +87,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 
 ## Testaus
 
-Esityksen aikana näkyvät vain kaiutin ja vuodenvaihteen jälkeen sen uusintanappi. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
+Esityksen aikana näkyvät vain kaiutin, tekstin pudotusnappi ja vuodenvaihteen jälkeen ohjelman uusintanapit. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
 ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,

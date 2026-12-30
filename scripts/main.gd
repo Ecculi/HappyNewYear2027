@@ -7,6 +7,10 @@ const BAR_VISIBLE_SECONDS := 3.5
 const FLAG_SIZE := Vector2(46, 38)
 # On screens lower than this, such as a phone on its side, the prompt is packed tighter.
 const LOW_SCREEN := 430.0
+# The button that starts the show of the new year fades to this when nobody touches the screen.
+const SHOW_START_DIM := 0.12
+# On narrower screens it goes below the buttons of the corner.
+const SHOW_START_WIDTH := 600.0
 const PROMPT_WIDTH := 320.0
 const WIDE_PROMPT_WIDTH := 590.0
 # A press that moves less than this part of the shorter screen side is a click.
@@ -39,6 +43,8 @@ var _drawing := false
 @onready var _copy: Button = %Copy
 @onready var _speaker: SpeakerButton = %Speaker
 @onready var _replay: ReplayButton = %Replay
+@onready var _letters: LettersButton = %Letters
+@onready var _show_start: Button = %ShowStart
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
 @onready var _midnight: Button = %Midnight
@@ -80,7 +86,10 @@ func _ready() -> void:
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
 	_speaker.pressed.connect(_on_mute)
+	_letters.pressed.connect(_fireworks.toggle_text)
 	_replay.pressed.connect(_fireworks.preview_midnight)
+	# The same as the small button, which turns grey too.
+	_show_start.pressed.connect(_replay.pressed.emit)
 	_debug = _is_debug()
 	_aurora.visible = _debug
 	_aurora.pressed.connect(_fireworks.toggle_aurora)
@@ -137,18 +146,33 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_charge(delta)
+	_letters.dropped = _fireworks.is_text_hidden()
 	_replay.visible = _fireworks.can_replay_midnight()
+	_update_show_start(delta)
+	_bar_timer -= delta
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
 		%NewYear.text = "Palaa nykyhetkeen" if _fireworks.is_new_year_simulated() else "Simuloi vuotta 2027"
-		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
 		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
 
 
+## It waits in the new year until the show runs, and stays out of the way when the
+## screen is left alone.
+func _update_show_start(delta: float) -> void:
+	var due := _replay.visible and not _fireworks.is_replaying_midnight()
+	if due and not _show_start.visible:
+		_show_start.modulate.a = 1.0
+		_bar_timer = BAR_VISIBLE_SECONDS
+	_show_start.visible = due
+	_show_start.position.y = 8.0 if get_viewport_rect().size.x >= SHOW_START_WIDTH else 60.0
+	var target := 1.0 if _bar_timer > 0.0 else SHOW_START_DIM
+	_show_start.modulate.a = move_toward(_show_start.modulate.a, target, delta * 2.5)
+
+
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
+	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag:
 		_bar_timer = BAR_VISIBLE_SECONDS
 	if _prompt.visible and event is InputEventKey and event.pressed and event.ctrl_pressed \
 			and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
@@ -265,7 +289,9 @@ func _show_prompt() -> void:
 	ShareLink.clear_page()
 	_bar.hide()
 	_speaker.hide()
+	_letters.hide()
 	_replay.hide()
+	_show_start.hide()
 	_prompt.show()
 	_edit.text = _message
 	_on_text_changed()
@@ -311,6 +337,7 @@ func _begin(message: String) -> void:
 	# the page asks for a new text.
 	_bar.visible = _debug
 	_speaker.show()
+	_letters.visible = not message.is_empty()
 	_bar.modulate.a = 1.0
 	_bar_timer = BAR_VISIBLE_SECONDS
 	_fireworks.start(message)

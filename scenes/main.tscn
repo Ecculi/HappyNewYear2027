@@ -1,10 +1,11 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/fireworks.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/sounds.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/speaker_button.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/replay_button.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/letters_button.gd" id="6"]
 
 [sub_resource type="StyleBoxFlat" id="field"]
 content_margin_left = 16.0
@@ -37,6 +38,17 @@ corner_radius_bottom_left = 8
 [sub_resource type="StyleBoxFlat" id="start"]
 content_margin_top = 13.0
 content_margin_bottom = 13.0
+bg_color = Color(1, 0.78, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="show"]
+content_margin_left = 20.0
+content_margin_top = 8.0
+content_margin_right = 20.0
+content_margin_bottom = 8.0
 bg_color = Color(1, 0.78, 0.35, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
@@ -138,7 +150,7 @@ focus_mode = 0
 flat = true
 script = ExtResource("4")
 
-[node name="Replay" type="Button" parent="UI"]
+[node name="Letters" type="Button" parent="UI"]
 unique_name_in_owner = true
 visible = false
 anchors_preset = 1
@@ -151,7 +163,41 @@ offset_bottom = 52.0
 grow_horizontal = 0
 focus_mode = 0
 flat = true
+script = ExtResource("6")
+
+[node name="Replay" type="Button" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -148.0
+offset_top = 8.0
+offset_right = -104.0
+offset_bottom = 52.0
+grow_horizontal = 0
+focus_mode = 0
+flat = true
 script = ExtResource("5")
+
+[node name="ShowStart" type="Button" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = 8.0
+grow_horizontal = 2
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_colors/font_hover_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_colors/font_pressed_color = Color(0.08, 0.06, 0.02, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("show")
+theme_override_styles/hover = SubResource("show")
+theme_override_styles/pressed = SubResource("show")
+text = "Aloita 2027 ilotulitus show"
 
 [node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true

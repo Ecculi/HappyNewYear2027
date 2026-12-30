@@ -61,6 +61,12 @@ func set_mask(mask: PackedByteArray, mask_size: Vector2i, unit: float) -> void:
 	_map_ready = false
 
 
+## A letter is gone from the mask, and so is the snow on it.
+func remove_letter(mask: PackedByteArray) -> void:
+	_mask = mask
+	_map_ready = false
+
+
 func set_lights(positions: PackedVector4Array, colors: PackedVector4Array, count: int) -> void:
 	if not visible:
 		return

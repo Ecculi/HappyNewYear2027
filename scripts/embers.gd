@@ -75,6 +75,15 @@ func set_mask(mask: PackedByteArray, mask_size: Vector2i, unit: float, pixel: fl
 	_material.set_shader_parameter("view_scale", unit * pixel)
 
 
+## A letter is gone from this part of the mask, and the sparks lying on it fall on.
+func remove_letter(mask: PackedByteArray, rect: Rect2) -> void:
+	_mask = mask
+	for i in COUNT:
+		if _state[i] == RESTING and rect.has_point(_position[i]):
+			_state[i] = FLYING
+			resting -= 1
+
+
 ## `at` and `velocity` are in world units. Does nothing while all sparks are in use.
 func add(at: Vector2, velocity: Vector2, color: Color, size: float, now: float) -> void:
 	if _free.is_empty() or _mask.is_empty():
