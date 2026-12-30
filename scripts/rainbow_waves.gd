@@ -1,16 +1,17 @@
 class_name RainbowWaves
 extends RefCounted
-## Rainbow shells that sweep across the sky three times, closer each time: far away from
-## left to right, nearer from right to left, and at last in front of the text from left
-## to right. Every shell opens at a height of its own.
+## Rainbow shells that sweep across the sky four times, back and forth and closer each
+## time: the first wave is tiny in the distance, and the last one goes in front of the text
+## from left to right. Every shell opens at a height of its own.
 
 ## From the first launch until the ordinary rockets go on.
-const SECONDS := 11.0
+const SECONDS := 13.5
 # The next wave sets off when the last shells of the one before have just opened.
-const WAVE_GAP := 3.2
+const WAVE_GAP := 3.0
 const WAVE_SECONDS := 2.4
 ## Depth, direction, size of the shells and number of stars.
 const WAVES: Array[Dictionary] = [
+	{z = -5200.0, side = -1.0, size = 1.5, stars = 80},
 	{z = -2400.0, side = 1.0, size = 1.35, stars = 90},
 	{z = -800.0, side = -1.0, size = 1.1, stars = 110},
 	{z = 100.0, side = 1.0, size = 0.85, stars = 100},
@@ -53,4 +54,5 @@ func _burst(at: Vector3, size: float, stars: int, turn: float) -> void:
 		_show._star(KIND, at, Fireworks.keep_behind(KIND, at, v) if at.z < 0.0 else v, 2.4, Color.from_hsv(hue, 0.85, 1.0), 1.3)
 	var light := Color.from_hsv(turn, 0.6, 1.0)
 	_show._flash(at, light, light, 0.6, 0.6)
-	_show.shell_burst.emit(0.7, 1.0 - at.z / 600.0)
+	# The farthest ones would not be heard at all.
+	_show.shell_burst.emit(0.7, minf(1.0 - at.z / 600.0, 5.0))

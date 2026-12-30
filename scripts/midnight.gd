@@ -34,7 +34,7 @@ const CALM_SECONDS := 2.5
 const COUNT_FROM := 10
 const LIGHT_TEXT_AT := BEGIN + 0.05
 const HEARTS_AT := 39.5
-const RAINBOWS_AT := 66.5
+const RAINBOWS_AT := 64.5
 const HOUR := 3600.0
 # How long the sky calms down after the finale.
 const AFTERGLOW := 600.0

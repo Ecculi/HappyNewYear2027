@@ -50,8 +50,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
   tehdyin numeroin, jotka vajoavat palaessaan, ja keskiyöllä räjähdyksen kipinät
   kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus,
-  jossa aukeaa yhtä aikaa erivärisiä sydämiä ja hymynaamoja sekaisin. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli kolmesti: kaukana
-  vasemmalta oikealle, lähempänä oikealta vasemmalle ja tekstin edessä vasemmalta oikealle,
+  jossa aukeaa yhtä aikaa erivärisiä sydämiä ja hymynaamoja sekaisin. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli neljästi
+  edestakaisin, joka kerta lähempänä: ensin hyvin kaukana ja lopuksi tekstin edessä,
   ja lopuksi minuutin mittainen hurja rakettitykitys: satoja raketteja viuhkoina, pyyhkäisyinä,
   ristituleen ja riveinä, koko ajan kiihtyen viimeiseen jättiräjähdykseen asti,
   jonka jälkeen taivaalle aukeaa vielä tusina sateenkaaren väristä pommia.
@@ -133,7 +133,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
 | `scripts/hearts_and_smiles.gd` | Vuodenvaihteen sydämet ja hymynaamat |
-| `scripts/rainbow_waves.gd` | Vuodenvaihteen kolme sateenkaariaaltoa |
+| `scripts/rainbow_waves.gd` | Vuodenvaihteen neljä sateenkaariaaltoa |
 | `scripts/barrage.gd` | Vuodenvaihteen päättävä minuutin rakettitykitys |
 | `scripts/fortunes.gd` | Uuden vuoden ennustukset: emojit ja laskuvarjot |
 | `scripts/year_rockets.gd` | Neljä rakettia, jotka kirjoittavat uuden vuosiluvun |
