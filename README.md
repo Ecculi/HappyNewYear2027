@@ -70,6 +70,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Ohjelman aikana alareunassa täyttyy ohut kultainen viiva, ja vasemmassa alakulmassa näkyy
   jäljellä oleva aika. Aika häviää ja viiva himmenee, kun hiireen tai näyttöön ei kosketa.
   Ohjelman lopuksi taivas pimenee hetkeksi ennen tavallista ilotulitusta.
+- Oikean yläkulman kaiuttimella on kolme asentoa: tavallinen, boost ja mykistys. Boostissa
+  (kolme paksua kaarta) räjähdyksissä on enemmän bassoa ja iskua, ja suhinat ovat äkäisempiä.
 - Kaiuttimen vieressä on nappi, joka pudottaa tekstin kirjaimet satunnaisessa järjestyksessä
   pois näytöstä. Ilotulitus jatkuu ilman tekstiä, ja sama nappi tuo tekstin takaisin.
   Vuodenvaihteen lähtölaskennassa raketti sytyttää tekstin, ja keskiyöstä alkaen jokainen

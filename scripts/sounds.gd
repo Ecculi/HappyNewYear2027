@@ -23,10 +23,33 @@ const FIZZLE := preload("res://audio/fizzle.wav")
 const POP := preload("res://audio/pop.wav")
 const KNOCK := preload("res://audio/knock.wav")
 
-var muted := false:
+enum Level { NORMAL, BOOST, MUTED }
+
+## What the boost plays instead of the ordinary sounds. They are files of their own,
+## because in a browser the engine plays the sounds without any effects.
+const BOOSTED: Dictionary[AudioStream, AudioStream] = {
+	preload("res://audio/launch.wav"): preload("res://audio/boost/launch.wav"),
+	preload("res://audio/launch2.wav"): preload("res://audio/boost/launch2.wav"),
+	preload("res://audio/sputter.wav"): preload("res://audio/boost/sputter.wav"),
+	preload("res://audio/whistle1.wav"): preload("res://audio/boost/whistle1.wav"),
+	preload("res://audio/whistle2.wav"): preload("res://audio/boost/whistle2.wav"),
+	preload("res://audio/streak.wav"): preload("res://audio/boost/streak.wav"),
+	preload("res://audio/spiral.wav"): preload("res://audio/boost/spiral.wav"),
+	preload("res://audio/boom1.wav"): preload("res://audio/boost/boom1.wav"),
+	preload("res://audio/boom2.wav"): preload("res://audio/boost/boom2.wav"),
+}
+# How much louder the boost is, in decibels.
+const BOOST_RISE := 7.0
+const BOOST_BOOM := 4.0
+const BOOST_OTHER := 5.0
+# The boosted files are fuller to begin with. Several of the greatest booms at once would
+# break up if they were played any louder.
+const BOOST_LIMIT := -4.0
+
+var level := Level.NORMAL:
 	set(value):
-		muted = value
-		AudioServer.set_bus_mute(0, value)
+		level = value
+		AudioServer.set_bus_mute(0, value == Level.MUTED)
 
 # Browsers keep audio suspended until the first click, tap or key press.
 var _unlocked := not OS.has_feature("web")
@@ -143,9 +166,21 @@ func hit() -> void:
 		_play(HIT, -20.0, randf_range(0.85, 1.25))
 
 
+static func boosted_volume(stream: AudioStream, volume: float) -> float:
+	var more := BOOST_OTHER
+	if stream in BOOMS:
+		more = BOOST_BOOM
+	elif stream in BOOSTED:
+		more = BOOST_RISE
+	return minf(volume + more, BOOST_LIMIT)
+
+
 func _play(stream: AudioStream, volume: float, pitch: float) -> void:
-	if not _unlocked or muted:
+	if not _unlocked or level == Level.MUTED:
 		return
+	if level == Level.BOOST:
+		volume = boosted_volume(stream, volume)
+		stream = BOOSTED.get(stream, stream)
 	# Skips players still in use, so that short sounds do not cut off a long one.
 	for i in _players.size():
 		if not _players[_next].playing:

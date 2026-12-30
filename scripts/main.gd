@@ -92,7 +92,7 @@ func _ready() -> void:
 	_edit.text_set.connect(_on_text_changed)
 	_start.pressed.connect(_on_start)
 	_copy.pressed.connect(_on_copy)
-	_speaker.pressed.connect(_on_mute)
+	_speaker.pressed.connect(_on_speaker)
 	_letters.pressed.connect(_fireworks.toggle_text)
 	_replay.pressed.connect(_fireworks.preview_midnight)
 	# The same as the small button, which turns grey too.
@@ -394,9 +394,10 @@ func _on_copy() -> void:
 	_copy.text = "Kopioi linkki"
 
 
-func _on_mute() -> void:
-	_sounds.muted = not _sounds.muted
-	_speaker.muted = _sounds.muted
+## Ordinary, boosted, off, and round again.
+func _on_speaker() -> void:
+	_sounds.level = (_sounds.level + 1) % Sounds.Level.size() as Sounds.Level
+	_speaker.level = _sounds.level
 
 
 func _clean(raw: String) -> String:

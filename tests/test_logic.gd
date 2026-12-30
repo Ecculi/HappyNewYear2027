@@ -475,6 +475,19 @@ func _init() -> void:
 		_check("passes the text once", absf(ScreenRocket.path(rocket._from, rocket._bend, rocket._hit, rocket.crossing_part()).z) < 1.0)
 	knocker.free()
 
+	# The boost keeps the timing of the rises and has a louder version of each of them.
+	for rise in Sounds.RISES:
+		_check("boosted rise %s" % rise.stream.resource_path, rise.stream in Sounds.BOOSTED
+				and absf(rise.stream.get_length() - Sounds.BOOSTED[rise.stream].get_length()) < 0.01)
+	var sounds := Sounds.new()
+	_check("the boost is louder", Sounds.boosted_volume(Sounds.LAUNCH, -25.0) > -20.0
+			and Sounds.boosted_volume(Sounds.BOOMS[0], 0.0) == Sounds.BOOST_LIMIT)
+	sounds.level = Sounds.Level.MUTED
+	_check("muted", AudioServer.is_bus_mute(0))
+	sounds.level = Sounds.Level.NORMAL
+	_check("not muted any more", not AudioServer.is_bus_mute(0))
+	sounds.free()
+
 	# Every star is drawn on the side of the text where it flies, and slots never mix.
 	_check("star groups", StarPools.side_of(-200.0, 300.0, 1.6) == StarPools.Place.BEHIND
 			and StarPools.side_of(-200.0, 900.0, 1.6) == StarPools.Place.BOTH

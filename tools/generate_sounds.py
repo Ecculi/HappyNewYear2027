@@ -217,6 +217,75 @@ def clicks(seconds, count, decay, spread):
     return out
 
 
+def drive(samples, amount):
+    """Presses the peaks down, which makes the rest louder and adds overtones."""
+    top = max(abs(s) for s in samples)
+    return [math.tanh(s / top * amount) for s in samples]
+
+
+def mighty_boom(seconds, pitch, rumble):
+    """The boom of the boost: a hard crack, a punch in the chest and a long low rumble.
+    The overtones of the punch carry the bass to speakers too small for it."""
+    out, low, lower, phase = [], 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        noise = random.uniform(-1, 1)
+        a = 0.014 + 0.6 * math.exp(-t * 32)
+        low += a * (noise - low)
+        lower += 0.035 * (low - lower)
+        phase += 2 * math.pi * (pitch + 120 * math.exp(-t * 20)) / RATE
+        punch = math.sin(phase) + 0.45 * math.sin(2 * phase) + 0.25 * math.sin(3 * phase)
+        out.append(low * 1.5 * math.exp(-t * 10)
+                   + lower * 5.5 * math.exp(-t * rumble)
+                   + 1.3 * punch * min(t / 0.002, 1.0) * math.exp(-t * 4.2))
+    return drive(out, 2.6)
+
+
+def angry_hiss(seconds, start, end, rough=0.6, thump=0.5, fall=0.9, tone=None):
+    """The rises of the boost: a tearing hiss whose colour glides from `start` to `end` Hz,
+    with the kick of the take-off below it. `tone` adds a whistle or a warble."""
+    out, low, band, gate, target = [], 0.0, 0.0, 1.0, 1.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        glide = t / seconds
+        noise = random.uniform(-1, 1)
+        # A resonant filter: a hiss with a pitch sounds sharper than plain noise.
+        f = 2 * math.sin(math.pi * (start + (end - start) * glide) / RATE)
+        low += f * band
+        band += f * (noise - low - 0.55 * band)
+        # The motor burns in tatters.
+        if i % 110 == 0:
+            target = 1 - rough * random.random()
+        gate += 0.06 * (target - gate)
+        envelope = min(t / 0.012, 1.0) * (1 - glide) ** fall
+        kick = math.sin(2 * math.pi * (60 * t + 2.2 * (1 - math.exp(-t * 22)))) * min(t / 0.003, 1.0) * math.exp(-t * 9)
+        sample = (band + 0.3 * noise) * gate
+        if tone:
+            sample += tone(t, glide)
+        out.append(sample * envelope + thump * 1.6 * kick)
+    return drive(out, 2.2)
+
+
+def whistling(start, end, wobble, level):
+    phase = [0.0]
+
+    def tone(t, glide):
+        frequency = (start + (end - start) * glide ** 0.7) * (1 + wobble * math.sin(2 * math.pi * 7.5 * t))
+        phase[0] += 2 * math.pi * frequency / RATE
+        return level * (math.sin(phase[0]) + 0.4 * math.sin(2 * phase[0]) + 0.2 * math.sin(3 * phase[0]))
+    return tone
+
+
+def warble(turn=14.0):
+    phase = [0.0]
+
+    def tone(t, glide):
+        spin = math.sin(turn * t)
+        phase[0] += 2 * math.pi * (900 + 500 * glide) * (1 + 0.09 * spin) / RATE
+        return (0.55 + 0.45 * spin) * (0.8 * math.sin(phase[0]) + 0.3 * math.sin(2 * phase[0]))
+    return tone
+
+
 random.seed(2027)
 OUT.mkdir(exist_ok=True)
 save("boom1.wav", boom(2.0, 42, 2.4))
@@ -236,3 +305,16 @@ save("fizzle.wav", fizzle())
 save("fire.wav", fire())
 save("pop.wav", pop())
 save("knock.wav", knock())
+
+# The louder versions for the boost of the speaker button. As long as the ordinary ones,
+# because the sounds are stretched to the flight of the rocket.
+(OUT / "boost").mkdir(exist_ok=True)
+save("boost/boom1.wav", mighty_boom(2.4, 50, 2.0), 0.95)
+save("boost/boom2.wav", mighty_boom(2.8, 41, 1.6), 0.95)
+save("boost/launch.wav", angry_hiss(1.6, 1500, 4200))
+save("boost/launch2.wav", angry_hiss(2.1, 1100, 3400, 0.7, 0.7))
+save("boost/sputter.wav", angry_hiss(1.3, 2000, 5000, 0.95, 0.5))
+save("boost/whistle1.wav", angry_hiss(1.9, 1800, 4200, 0.6, 0.4, 0.7, whistling(1300, 2600, 0.0, 0.5)))
+save("boost/whistle2.wav", angry_hiss(2.0, 3400, 2200, 0.6, 0.4, 0.7, whistling(2200, 1500, 0.015, 0.5)))
+save("boost/streak.wav", angry_hiss(0.9, 5200, 900, 0.5, 0.3, 1.8))
+save("boost/spiral.wav", angry_hiss(3.2, 1400, 3200, 0.5, 0.4, 0.8, warble()))
