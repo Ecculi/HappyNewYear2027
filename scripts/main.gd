@@ -10,7 +10,7 @@ const LOW_SCREEN := 430.0
 # The button that starts the show of the new year fades to this when nobody touches the screen.
 const SHOW_START_DIM := 0.12
 # On narrower screens it goes below the buttons of the corner.
-const SHOW_START_WIDTH := 600.0
+const SHOW_START_WIDTH := 680.0
 const PROMPT_WIDTH := 320.0
 const WIDE_PROMPT_WIDTH := 590.0
 # A press that moves less than this part of the shorter screen side is a click.
@@ -21,6 +21,8 @@ const CHARGE_DELAY := 0.3
 const CHARGE_SECONDS := 2.5
 
 var _message := ""
+# Whether the viewer has seen the end of the program of the new year.
+var _show_seen := false
 var _greeting := ""
 var _bar_timer := 0.0
 var _debug := false
@@ -44,6 +46,7 @@ var _drawing := false
 @onready var _speaker: SpeakerButton = %Speaker
 @onready var _replay: ReplayButton = %Replay
 @onready var _letters: LettersButton = %Letters
+@onready var _progress: ShowProgress = %Progress
 @onready var _show_start: Button = %ShowStart
 @onready var _aurora: Button = %Aurora
 @onready var _hour: Button = %Hour
@@ -149,6 +152,7 @@ func _process(delta: float) -> void:
 	_letters.dropped = _fireworks.is_text_hidden()
 	_replay.visible = _fireworks.can_replay_midnight()
 	_update_show_start(delta)
+	_update_progress(delta)
 	_bar_timer -= delta
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
@@ -166,9 +170,27 @@ func _update_show_start(delta: float) -> void:
 		_show_start.modulate.a = 1.0
 		_bar_timer = BAR_VISIBLE_SECONDS
 	_show_start.visible = due
-	_show_start.position.y = 8.0 if get_viewport_rect().size.x >= SHOW_START_WIDTH else 60.0
+	var width := get_viewport_rect().size.x
+	var narrow := width < SHOW_START_WIDTH
+	_show_start.text = "Katso uudestaan (4 min)" if _show_seen else "Aloita 2027 ilotulitus show (4 min)"
+	_show_start.add_theme_font_size_override("font_size", 15 if narrow else 18)
+	_show_start.reset_size()
+	_show_start.position = Vector2((width - _show_start.size.x) * 0.5, 60.0 if narrow else 8.0)
 	var target := 1.0 if _bar_timer > 0.0 else SHOW_START_DIM
 	_show_start.modulate.a = move_toward(_show_start.modulate.a, target, delta * 2.5)
+
+
+## The line at the bottom tells how much of the program is left.
+func _update_progress(delta: float) -> void:
+	var left := _fireworks.midnight_seconds_left()
+	if left > 0.0 and not _progress.visible:
+		_progress.brightness = 1.0
+		_bar_timer = BAR_VISIBLE_SECONDS
+	_progress.visible = left > 0.0
+	if left > 0.0:
+		_progress.seconds_left = left
+		_progress.brightness = move_toward(_progress.brightness, 1.0 if _bar_timer > 0.0 else 0.0, delta * 2.5)
+		_show_seen = _show_seen or left < 5.0
 
 
 func _input(event: InputEvent) -> void:
@@ -292,6 +314,7 @@ func _show_prompt() -> void:
 	_letters.hide()
 	_replay.hide()
 	_show_start.hide()
+	_progress.hide()
 	_prompt.show()
 	_edit.text = _message
 	_on_text_changed()

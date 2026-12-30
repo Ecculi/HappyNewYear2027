@@ -63,7 +63,11 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
   valkoinen nappi, joka näyttää vuodenvaihteen uudestaan alusta. Painettuna se muuttuu
   harmaaksi. Saman ohjelman käynnistää ylhäällä keskellä nappi **Aloita 2027 ilotulitus
-  show**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman ajan.
+  show (4 min)**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman
+  ajan. Kun ohjelman on nähnyt, napissa lukee **Katso uudestaan (4 min)**.
+- Ohjelman aikana alareunassa täyttyy ohut kultainen viiva, ja vasemmassa alakulmassa näkyy
+  jäljellä oleva aika. Aika häviää ja viiva himmenee, kun hiireen tai näyttöön ei kosketa.
+  Ohjelman lopuksi taivas pimenee hetkeksi ennen tavallista ilotulitusta.
 - Kaiuttimen vieressä on nappi, joka pudottaa tekstin kirjaimet satunnaisessa järjestyksessä
   pois näytöstä. Ilotulitus jatkuu ilman tekstiä, ja sama nappi tuo tekstin takaisin.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,

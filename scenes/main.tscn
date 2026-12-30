@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/fireworks.gd" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/speaker_button.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/replay_button.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/letters_button.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/show_progress.gd" id="7"]
 
 [sub_resource type="StyleBoxFlat" id="field"]
 content_margin_left = 16.0
@@ -135,6 +136,15 @@ theme_override_colors/font_color = Color(0.13, 0.13, 0.15, 1)
 theme_override_font_sizes/font_size = 12
 text = "Greetings, Esa Kujala"
 
+[node name="Progress" type="Control" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("7")
+
 [node name="Speaker" type="Button" parent="UI"]
 unique_name_in_owner = true
 visible = false
@@ -197,7 +207,7 @@ theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("show")
 theme_override_styles/hover = SubResource("show")
 theme_override_styles/pressed = SubResource("show")
-text = "Aloita 2027 ilotulitus show"
+text = "Aloita 2027 ilotulitus show (4 min)"
 
 [node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true

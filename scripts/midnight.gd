@@ -23,6 +23,8 @@ const BARRAGE_END := BARRAGE_FROM + Barrage.SECONDS
 const FORTUNES_FROM := BARRAGE_END + Barrage.FINISH_SECONDS
 const YEAR_ROCKETS_FROM := FORTUNES_FROM + Fortunes.SECONDS
 const END := YEAR_ROCKETS_FROM + YearRockets.SECONDS
+# The sky stays dark this long after the last spark, so that the end is noticed.
+const REST_SECONDS := 2.0
 # After the program the four rockets rise again at this second of every other minute,
 # between the show of the minute and its quiet end.
 const REPEAT_EVERY := 120.0
@@ -76,7 +78,7 @@ static func start_of(year: int) -> float:
 ## Whole days from this moment to the first one at the same time of day when the program
 ## of the new year is over; 0 if it already is.
 static func days_until_over(clock: float, time_zone: float) -> int:
-	var over := start_of(nearest_year(clock + time_zone)) - time_zone + END
+	var over := start_of(nearest_year(clock + time_zone)) - time_zone + END + REST_SECONDS
 	return maxi(ceili((over - clock) / 86400.0), 0)
 
 
@@ -105,6 +107,16 @@ func age(clock: float) -> float:
 
 func is_active(clock: float) -> bool:
 	return age(clock) >= BEGIN and age(clock) < END
+
+
+## The silence right after the program.
+func is_resting(clock: float) -> bool:
+	return age(clock) >= END and age(clock) < END + REST_SECONDS
+
+
+## Seconds left of the program, 0 when it is not running.
+func seconds_left(clock: float) -> float:
+	return END - age(clock) if is_active(clock) else 0.0
 
 
 ## Whether the real program is over, so that it can be played once more, also in the
@@ -136,7 +148,7 @@ func pace(clock: float) -> float:
 
 func advance(clock: float) -> void:
 	var t := age(clock)
-	if _previewing and t >= END:
+	if _previewing and t >= END + REST_SECONDS:
 		begin(clock)
 		return
 	for event in _program:

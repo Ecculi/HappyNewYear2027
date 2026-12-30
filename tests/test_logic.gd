@@ -99,14 +99,19 @@ func _init() -> void:
 		var later := strike + offset + Midnight.days_until_over(strike + offset, show.time_zone) * 86400.0
 		midnight.begin(later)
 		_check("simulated new year from %d" % offset, midnight.can_replay(later) and midnight._year == 2027
-				and later - strike < Midnight.END + 86400.0)
+				and later - strike < Midnight.END + Midnight.REST_SECONDS + 86400.0)
 	_check("nothing to simulate in the new year", Midnight.days_until_over(strike + 7200.0, show.time_zone) == 0)
 	midnight.begin(strike - 60.0)
 	_check("replay only after the program", not midnight.can_replay(strike - 60.0)
-			and not midnight.can_replay(strike + 60.0) and midnight.can_replay(strike + Midnight.END + 1.0))
+			and not midnight.can_replay(strike + 60.0) and midnight.can_replay(strike + Midnight.END + Midnight.REST_SECONDS + 1.0))
+	_check("time left", absf(midnight.seconds_left(strike + Midnight.BEGIN) - 240.0) < 0.5
+			and midnight.seconds_left(strike - 60.0) == 0.0 and midnight.seconds_left(strike + Midnight.END) == 0.0)
+	_check("a dark moment after the program", midnight.is_resting(strike + Midnight.END + 1.0)
+			and not midnight.can_replay(strike + Midnight.END + 1.0) and not midnight.is_resting(strike + 60.0))
+	_check("clock of the program", ShowProgress.clock_text(154.2) == "2:35" and ShowProgress.clock_text(9.0) == "0:09")
 	midnight.preview(strike + 7200.0)
 	_check("replay from the start during a replay", midnight.can_replay(strike + 7201.0) and midnight.is_counting(strike + 7201.0))
-	midnight.advance(strike + 7200.0 + Midnight.END - Midnight.BEGIN + 1.0)
+	midnight.advance(strike + 7200.0 + Midnight.END - Midnight.BEGIN + Midnight.REST_SECONDS + 1.0)
 	_check("replay again", midnight.can_replay(strike + 7600.0))
 	_check("the program takes four minutes: %.1f" % (Midnight.END - Midnight.BEGIN), absf(Midnight.END - Midnight.BEGIN - 240.0) < 0.5)
 	_check("ordinary pace", midnight.pace(strike - 7200.0) == 1.0 and midnight.pace(strike + 7200.0) == 1.0)

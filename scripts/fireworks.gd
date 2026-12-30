@@ -553,6 +553,8 @@ func _current_minute() -> int:
 
 
 func _is_quiet() -> bool:
+	if _midnight.is_resting(clock.call()):
+		return true
 	if _midnight.is_active(clock.call()):
 		return _midnight.is_counting(clock.call())
 	# A show that starts in the quiet part still gets its opening rocket.
@@ -562,7 +564,7 @@ func _is_quiet() -> bool:
 func _check_minute() -> void:
 	var minute := _current_minute()
 	# The turn of the year has a program of its own.
-	if now < _opening or _midnight.is_active(clock.call()):
+	if now < _opening or _midnight.is_active(clock.call()) or _midnight.is_resting(clock.call()):
 		_minute = minute
 		return
 	var remaining := 60.0 - fposmod(clock.call(), 60.0)
@@ -611,6 +613,11 @@ func preview_hour() -> void:
 ## Whether the new year has come and its program is over.
 func can_replay_midnight() -> bool:
 	return running and _midnight.can_replay(clock.call())
+
+
+## Seconds left of the program of the new year, 0 when it is not running.
+func midnight_seconds_left() -> float:
+	return _midnight.seconds_left(clock.call()) if running else 0.0
 
 
 ## Whether the turn of the year is being played once more.
