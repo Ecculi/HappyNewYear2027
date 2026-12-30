@@ -73,6 +73,13 @@ static func start_of(year: int) -> float:
 	return Time.get_unix_time_from_datetime_dict({year = year, month = 1, day = 1, hour = 0, minute = 0, second = 0})
 
 
+## Whole days from this moment to the first one at the same time of day when the program
+## of the new year is over; 0 if it already is.
+static func days_until_over(clock: float, time_zone: float) -> int:
+	var over := start_of(nearest_year(clock + time_zone)) - time_zone + END
+	return maxi(ceili((over - clock) / 86400.0), 0)
+
+
 ## Call when a show starts.
 func begin(clock: float) -> void:
 	_year = nearest_year(clock + _show.time_zone)
@@ -100,9 +107,10 @@ func is_active(clock: float) -> bool:
 	return age(clock) >= BEGIN and age(clock) < END
 
 
-## Whether the real program is over, so that it can be played once more.
+## Whether the real program is over, so that it can be played once more, also in the
+## middle of a replay.
 func can_replay(clock: float) -> bool:
-	return not _previewing and age(clock) >= END
+	return days_until_over(clock, _show.time_zone) == 0
 
 
 func is_counting(clock: float) -> bool:

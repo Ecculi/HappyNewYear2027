@@ -61,7 +61,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   numeroksi: 2, 0, 2 ja 7. Numeroiden kipinät alkavat heti vajota alas.
   Ohjelman jälkeen vuosilukuraketit nousevat uudestaan kahden minuutin välein.
 - Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
-  nappi, joka näyttää vuodenvaihteen uudestaan alusta.
+  valkoinen nappi, joka näyttää vuodenvaihteen uudestaan alusta. Painettuna se muuttuu
+  harmaaksi.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
@@ -89,6 +90,9 @@ revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vu
 ohjelman, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
 roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
+**Simuloi vuotta 2027** aloittaa esityksen alusta niin kuin vuosi olisi jo vaihtunut ja
+ohjelma ohi: kello siirtyy kokonaisia päiviä eteenpäin, joten kellonaika pysyy samana.
+Sama nappi palauttaa nykyhetkeen.
 Editorista ajettaessa napit näkyvät aina.
 
 ## Logosivu

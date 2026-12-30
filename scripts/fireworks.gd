@@ -97,6 +97,8 @@ var clock: Callable = Time.get_unix_time_from_system
 var time_zone: float = Time.get_time_zone_from_system().bias * 60.0
 var now := 0.0
 
+# The clock that the simulated new year replaced; see toggle_new_year.
+var _real_clock := Callable()
 var _multimesh := MultiMesh.new()
 var _back_material := ShaderMaterial.new()
 var _front_material := ShaderMaterial.new()
@@ -578,6 +580,27 @@ func preview_hour() -> void:
 ## Whether the new year has come and its program is over.
 func can_replay_midnight() -> bool:
 	return running and _midnight.can_replay(clock.call())
+
+
+## For testing: starts the show again as if the new year had already come, or back in the
+## present. The clock moves by whole days, so the time of day stays the same.
+func toggle_new_year() -> void:
+	if not running:
+		return
+	if is_new_year_simulated():
+		clock = _real_clock
+		_real_clock = Callable()
+	else:
+		var real := clock
+		var shift := Midnight.days_until_over(real.call(), time_zone) * 86400.0
+		_real_clock = real
+		clock = func() -> float: return real.call() + shift
+	stop()
+	start(_message)
+
+
+func is_new_year_simulated() -> bool:
+	return _real_clock.is_valid()
 
 
 ## The last seconds of the year and the finale, right now.

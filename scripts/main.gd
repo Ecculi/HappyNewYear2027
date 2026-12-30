@@ -90,6 +90,8 @@ func _ready() -> void:
 	%World.pressed.connect(_fireworks.preview_world)
 	_midnight.visible = _debug
 	_midnight.pressed.connect(_fireworks.preview_midnight)
+	%NewYear.visible = _debug
+	%NewYear.pressed.connect(_fireworks.toggle_new_year)
 	%Barrage.visible = _debug
 	%Barrage.pressed.connect(_fireworks.preview_barrage)
 	%Rainbows.visible = _debug
@@ -139,6 +141,7 @@ func _process(delta: float) -> void:
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
+		%NewYear.text = "Palaa nykyhetkeen" if _fireworks.is_new_year_simulated() else "Simuloi vuotta 2027"
 		_bar_timer -= delta
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
 		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
