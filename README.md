@@ -50,7 +50,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
   tehdyin numeroin, jotka vajoavat palaessaan, ja keskiyöllä räjähdyksen kipinät
   kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus,
-  jossa aukeaa yhtä aikaa erivärisiä sydämiä ja hymynaamoja sekaisin. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli neljästi
+  jossa aukeaa yhtä aikaa erivärisiä sydämiä, hymynaamoja ja perhosia sekaisin. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli neljästi
   edestakaisin, joka kerta lähempänä: ensin hyvin kaukana ja lopuksi tekstin edessä,
   ja lopuksi minuutin mittainen hurja rakettitykitys: satoja raketteja viuhkoina, pyyhkäisyinä,
   ristituleen ja riveinä, koko ajan kiihtyen viimeiseen jättiräjähdykseen asti,
@@ -98,7 +98,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 Esityksen aikana näkyvät vain kaiutin, tekstin pudotusnappi ja vuodenvaihteen jälkeen ohjelman uusintanapit. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
-ohjelman, sen sydämet ja hymynaamat, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
+ohjelman, sen sydämet, hymynaamat ja perhoset, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
 roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 **Simuloi vuotta 2027** aloittaa esityksen alusta niin kuin vuosi olisi jo vaihtunut ja
@@ -132,7 +132,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/screen_rocket.gd` | Näyttöön osuva ja siitä kimpoava raketti |
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
-| `scripts/hearts_and_smiles.gd` | Vuodenvaihteen sydämet ja hymynaamat |
+| `scripts/hearts_and_smiles.gd` | Vuodenvaihteen sydämet, hymynaamat ja perhoset |
 | `scripts/rainbow_waves.gd` | Vuodenvaihteen neljä sateenkaariaaltoa |
 | `scripts/barrage.gd` | Vuodenvaihteen päättävä minuutin rakettitykitys |
 | `scripts/fortunes.gd` | Uuden vuoden ennustukset: emojit ja laskuvarjot |

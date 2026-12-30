@@ -289,7 +289,7 @@ layout_mode = 2
 size_flags_horizontal = 8
 custom_minimum_size = Vector2(0, 34)
 focus_mode = 0
-text = "Näytä sydämet ja hymyt"
+text = "Näytä sydämet ja perhoset"
 flat = true
 
 [node name="RainbowWaves" type="Button" parent="UI/Bar"]

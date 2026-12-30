@@ -278,24 +278,31 @@ func _shoot(lean: float, color: Color, audible: bool) -> void:
 func _burst_figure(at: Vector3) -> void:
 	_butterfly = not _butterfly
 	var size := randf_range(0.95, 1.2)
-	var stars: Array[Dictionary]
-	var pose: Basis
-	var light: Color
 	if _butterfly:
 		var pair := _show._shells._contrasting_pair()
-		stars = butterfly(pair[0], pair[1])
-		light = pair[0]
-		pose = Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf_range(-0.35, 0.35))
+		_burst_butterfly(at, pair[0], size, 1.0, pair[1])
 	else:
-		light = Color(0.45, 0.8, 1.0)
-		stars = snowflake(light)
-		pose = Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf() * TAU)
+		var ice := Color(0.45, 0.8, 1.0)
+		var pose := Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf() * TAU)
+		_open_figure(at, snowflake(ice), pose, size, ice, 1.0)
+
+
+## `power` is how strongly it lights the sky and sounds. The spots on the wings get a
+## colour far from that of the wings when none is given.
+func _burst_butterfly(at: Vector3, wing: Color, size: float, power: float, spots := Color.TRANSPARENT) -> void:
+	if spots == Color.TRANSPARENT:
+		spots = Color.from_hsv(fposmod(wing.h + 0.42, 1.0), 0.8, 1.0)
+	var pose := Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf_range(-0.35, 0.35))
+	_open_figure(at, butterfly(wing, spots), pose, size, wing, power)
+
+
+func _open_figure(at: Vector3, stars: Array[Dictionary], pose: Basis, size: float, light: Color, power: float) -> void:
 	var speed := 340.0 * size * Fireworks.DRAG[Fireworks.Kind.PEONY]
 	for star in stars:
 		var v := pose * Vector3(star.at.x, star.at.y, 0.0) * speed * randf_range(0.99, 1.01)
-		_show._star(Fireworks.Kind.PEONY, at, v, 3.0, star.color.lerp(Color.WHITE, 0.15), 1.4)
-	_show._flash(at, light, light, 1.2)
-	_show.shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+		_show._star(Fireworks.Kind.PEONY, at, v, 3.0, star.color.lerp(Color.WHITE, 0.15), lerpf(0.9, 1.4, minf(size, 1.0)))
+	_show._flash(at, light, light, 1.2, power)
+	_show.shell_burst.emit(power, 1.0 - at.z / 600.0)
 
 
 ## Two wings on both sides, a body and feelers, within a circle of radius 1.

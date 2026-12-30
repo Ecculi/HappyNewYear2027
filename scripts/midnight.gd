@@ -35,6 +35,8 @@ const COUNT_FROM := 10
 const LIGHT_TEXT_AT := BEGIN + 0.05
 const HEARTS_AT := 39.5
 const RAINBOWS_AT := 64.5
+# No rockets rise for this long before them.
+const RAINBOWS_BREATH := 3.0
 const HOUR := 3600.0
 # How long the sky calms down after the finale.
 const AFTERGLOW := 600.0
@@ -218,7 +220,10 @@ func _build_program() -> void:
 	_at(49.0, _volley.bind(Shells.Type.SATURN, 0.0))
 	_at(53.0, _corkscrews)
 	_at(57.0, _volley.bind(Shells.Type.SHELL_OF_SHELLS, 0.3))
-	_at(62.0, _volley.bind(Shells.Type.FISH, 0.0))
+	_at(60.5, _volley.bind(Shells.Type.FISH, 0.0))
+	_at(RAINBOWS_AT - RAINBOWS_BREATH, func() -> void:
+		_show._next_launch = _show.now + RAINBOWS_BREATH + RainbowWaves.SECONDS
+		_show._next_far = INF)
 	_at(RAINBOWS_AT, func() -> void:
 		_rainbow_waves.launch()
 		_show._next_launch = _show.now + RainbowWaves.SECONDS)

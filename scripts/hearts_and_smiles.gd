@@ -1,6 +1,6 @@
 class_name HeartsAndSmiles
 extends RefCounted
-## Hearts and smiling faces of every colour, mixed together. They open many at a time,
+## Hearts, smiling faces and butterflies of every colour, mixed together. They open many at a time,
 ## above and below the text, in a few volleys.
 
 const VOLLEYS := 3
@@ -35,6 +35,7 @@ func _launch_volley(number: int) -> void:
 	var row := 4 if half > WIDE else 2
 	var colors := Fireworks.PALETTE.duplicate()
 	colors.shuffle()
+	var bursts: Array[Callable] = [_show._burst_heart, _show._burst_smile, _show._showpieces._burst_butterfly]
 	var reach := REACH if row > 2 else NARROW_REACH
 	for line in HEIGHTS.size():
 		# The shorter row is in the gaps of the longer one.
@@ -44,8 +45,8 @@ func _launch_volley(number: int) -> void:
 			var place := (i - (count - 1) * 0.5) * gap
 			var to := Vector2(place + randf_range(-0.03, 0.03), HEIGHTS[line] + randf_range(-0.1, 0.1))
 			var color: Color = colors.pop_back()
-			# Every other one, and the other way round in the next line and volley.
-			var burst := _show._burst_heart if (i + line + number) % 2 == 0 else _show._burst_smile
+			# In turns, starting from another one in the next line and volley.
+			var burst := bursts[(i + line + number) % bursts.size()]
 			# As large as fits beside its neighbours.
 			var size := minf(gap * half * 0.44 / 330.0, 0.6) * randf_range(0.85, 1.05)
 			_barrage._launch({from = place * 0.8, to = to, z = DEPTH, color = color, burst = burst.bind(color, size, 0.35)})
