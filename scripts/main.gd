@@ -33,6 +33,9 @@ var _pointer := Vector2.ZERO
 # Seconds that the pointer has stayed where it was pressed.
 var _held := 0.0
 var _drawing := false
+# Only browsers need it, and only there can the picture have fewer pixels than the page.
+var _quality := Quality.new()
+var _last_frame := 0
 
 @onready var _fireworks: Fireworks = $Fireworks
 @onready var _sounds: Sounds = $Sounds
@@ -60,6 +63,7 @@ var _drawing := false
 
 func _ready() -> void:
 	if OS.has_feature("web"):
+		_prepare_quality()
 		_apply_pixel_ratio()
 		get_window().size_changed.connect(_apply_pixel_ratio)
 	_fireworks.rocket_launched.connect(_sounds.launch)
@@ -152,6 +156,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_watch_frame_rate()
 	_update_charge(delta)
 	_letters.dropped = _fireworks.is_text_hidden()
 	_replay.visible = _fireworks.can_replay_midnight()
@@ -319,6 +324,7 @@ func _show_prompt() -> void:
 	_replay.hide()
 	_show_start.hide()
 	_progress.hide()
+	_apply_quality()
 	_prompt.show()
 	_edit.text = _message
 	_on_text_changed()
@@ -368,6 +374,8 @@ func _begin(message: String) -> void:
 	_bar.modulate.a = 1.0
 	_bar_timer = BAR_VISIBLE_SECONDS
 	_fireworks.start(message)
+	_quality.pause(1.5)
+	_apply_quality()
 
 
 func _on_text_changed() -> void:
@@ -414,7 +422,56 @@ static func _has_debug_flag(query: String) -> bool:
 	return false
 
 
+## The engine asks the page for the number of pixels per unit, so a coarser picture is a
+## matter of answering with a smaller number. The browser stretches the picture.
+func _prepare_quality() -> void:
+	var renderer := str(JavaScriptBridge.eval("""(function () {
+		var original = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+		var full = function () { return original && original.get ? original.get.call(window) : 1; };
+		window.fullPixelRatio = full;
+		window.pictureRatio = 0;
+		try {
+			Object.defineProperty(window, 'devicePixelRatio', {
+				configurable: true, get: function () { return window.pictureRatio || full(); } });
+		} catch (e) {}
+		try {
+			var gl = document.querySelector('canvas').getContext('webgl2');
+			var info = gl.getExtension('WEBGL_debug_renderer_info');
+			return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+		} catch (e) { return ''; }
+	})()""", true))
+	if Quality.is_software(renderer):
+		_quality.start_from(Quality.PIXELS.size() - 1)
+
+
+func _watch_frame_rate() -> void:
+	if not OS.has_feature("web") or not _fireworks.running:
+		return
+	# The delta of the engine is smoothed and limited.
+	var time := Time.get_ticks_usec()
+	var changed := _last_frame > 0 and _quality.advance((time - _last_frame) / 1e6)
+	_last_frame = time
+	if changed:
+		_apply_quality()
+
+
+## The prompt is always sharp.
+func _apply_quality() -> void:
+	if not OS.has_feature("web"):
+		return
+	var full := _full_pixel_ratio()
+	var ratio := _quality.pixel_ratio(full) if _fireworks.running and _quality.level > 0 else full
+	# The engine resizes the picture on the next frame; _apply_pixel_ratio follows from that.
+	JavaScriptBridge.eval("window.pictureRatio = %f" % (ratio if ratio < full else 0.0), true)
+	_fireworks.set_quality(_quality.stars(), ratio, _quality.aurora())
+
+
+func _full_pixel_ratio() -> float:
+	return maxf(float(str(JavaScriptBridge.eval("String(window.fullPixelRatio())", true))), 0.1)
+
+
 func _apply_pixel_ratio() -> void:
-	var ratio := maxf(DisplayServer.screen_get_scale(), 1.0)
+	# On a page that is zoomed out the buttons do not shrink any further.
+	var ratio := DisplayServer.screen_get_scale() * maxf(1.0 / _full_pixel_ratio(), 1.0)
 	if not is_equal_approx(get_window().content_scale_factor, ratio):
 		get_window().content_scale_factor = ratio

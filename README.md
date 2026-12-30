@@ -128,6 +128,8 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | Tiedosto | Sisältö |
 | --- | --- |
 | `scripts/fireworks.gd` | Raketit, räjähdykset, törmäykset tekstiin |
+| `scripts/star_pools.gd` | Tähdet näytönohjaimen muistissa, ryhmiteltyinä nopeaa piirtoa varten |
+| `scripts/quality.gd` | Kuvan automaattinen kevennys hitailla koneilla |
 | `scripts/corkscrew.gd` | Kierteellä sivuttain lentävät raketit |
 | `scripts/screen_rocket.gd` | Näyttöön osuva ja siitä kimpoava raketti |
 | `scripts/shells.gd` | Erikoispommit |

@@ -11,6 +11,8 @@ const FADE_OUT := 20.0
 # The dark sky a show has at least before its first display.
 const DARK_START := 30.0
 const MAX_WIDTH := 480.0
+# The lights move so slowly that every second frame is enough for them.
+const FRAMES_PER_PICTURE := 2
 # Displays started and hidden by hand appear and vanish quickly.
 const MANUAL_FADE_IN := 3.0
 const HIDE_SECONDS := 1.5
@@ -38,6 +40,10 @@ var _hide_gain := 1.0
 var _skipped_period := -1
 var _first_period := 0
 var _last_clock := 0.0
+var _showing := false
+var _frame := 0
+# Draws one picture although no display is on; see warm_up().
+var _warm := 0
 
 
 static func is_turn(period: int) -> bool:
@@ -52,9 +58,10 @@ func _ready() -> void:
 	add_child(_canvas)
 
 
-func layout(view: Vector2) -> void:
+## `sharpness` makes the picture smaller on slow computers.
+func layout(view: Vector2, sharpness := 1.0) -> void:
 	# The lights are soft, so a small picture is enough.
-	var factor := minf(MAX_WIDTH / maxf(view.x, view.y), 1.0)
+	var factor := minf(MAX_WIDTH * sharpness / maxf(view.x, view.y), 1.0)
 	size = Vector2i((view * factor).ceil()).max(Vector2i(2, 2))
 	_canvas.size = size
 	_material.set_shader_parameter("aspect", view.x / view.y)
@@ -66,11 +73,26 @@ func begin(clock: float) -> void:
 	_hiding = false
 	_hide_gain = 1.0
 	_first_period = ceili((clock + DARK_START) / PERIOD)
+	stop()
+
+
+func stop() -> void:
+	_showing = false
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## Draws one dark picture, which compiles the shader ahead of time.
+func warm_up() -> void:
+	_warm = 1
 
 
 ## Returns whether the lights are visible at this moment of the wall clock.
 func advance(clock: float) -> bool:
+	if _warm > 0:
+		_warm -= 1
+		_material.set_shader_parameter("strength", 0.0)
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		return false
 	var delta := clampf(clock - _last_clock, 0.0, 0.1)
 	_last_clock = clock
 	var period := floori(clock / PERIOD)
@@ -81,7 +103,7 @@ func advance(clock: float) -> bool:
 	if _manual and clock - _manual_start >= _duration and _display == _manual_display:
 		_end_manual(period)
 	if not _manual and (not is_turn(period) or period == _skipped_period or period < _first_period):
-		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		stop()
 		return false
 
 	var age := clock - _manual_start if _manual else fposmod(clock, PERIOD)
@@ -92,7 +114,7 @@ func advance(clock: float) -> bool:
 		_choose_look(display)
 	var level := _hide_gain * smoothstep(0.0, fade_in, age) * (1.0 - smoothstep(_duration - FADE_OUT, _duration, age))
 	if level <= 0.0:
-		render_target_update_mode = SubViewport.UPDATE_DISABLED
+		stop()
 		return false
 	# Uneven swelling, never the same twice.
 	var wave := 0.6 * sin(age * 0.17 + _phase) + 0.4 * sin(age * 0.43 + _phase * 2.7)
@@ -101,12 +123,15 @@ func advance(clock: float) -> bool:
 	_material.set_shader_parameter("amount", clampf(_amount + spread, 0.0, 1.0))
 	_material.set_shader_parameter("strength", level * _brightness)
 	_material.set_shader_parameter("time", _start + age * _pace)
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_frame += 1
+	if not _showing or _frame % FRAMES_PER_PICTURE == 0:
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+	_showing = true
 	return true
 
 
 func is_showing() -> bool:
-	return render_target_update_mode == SubViewport.UPDATE_ALWAYS and not _hiding
+	return _showing and not _hiding
 
 
 ## For testing: hides the lights if they are showing, otherwise starts a new

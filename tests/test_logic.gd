@@ -122,7 +122,6 @@ func _init() -> void:
 	for event in midnight._program:
 		event.action = func() -> void: fired.append(event.time)
 	midnight.begin(strike + Midnight.BEGIN)
-	_give_pool(show)
 	for i in int((Midnight.END + 12.0) * 10.0):
 		show.now += 0.1
 		midnight.advance(strike + Midnight.BEGIN + i * 0.1)
@@ -220,7 +219,6 @@ func _init() -> void:
 
 	# The stars of the big shell all turn into one colour, a new one every time.
 	var big := Fireworks.new()
-	_give_pool(big)
 	var previous := Color.BLACK
 	for burst: Callable in [big._burst_finale, big._burst_hour, big._burst_finale]:
 		big._color_changes.clear()
@@ -241,7 +239,6 @@ func _init() -> void:
 			continue
 		for z: float in [-250.0, 100.0]:
 			var changer := Fireworks.new()
-			_give_pool(changer)
 			changer._shells.burst(type, Vector3(0.0, 0.0, z))
 			var changing := {}
 			for event in changer._color_changes:
@@ -255,18 +252,17 @@ func _init() -> void:
 			_check("%s changes colour" % label, changing.size() >= 150 and changer._color_changes.is_empty()
 					and changing.values().all(func(seen: Dictionary) -> bool: return seen.size() >= 2))
 			_check("%s ends up lit" % label, changing.keys().all(func(i: int) -> bool: return changer._color[i].v > 0.5))
-			_check("%s spares the pool" % label, changer._next < 700)
+			_check("%s spares the pool" % label, _stars_of(changer).size() < 700)
 			changer.free()
 
 	# The shells behind the text are whole balls, but their stars never reach the letters.
 	for type: Shells.Type in [Shells.Type.KAMURO, Shells.Type.CROSSETTE, Shells.Type.STROBE, Shells.Type.FISH,
 			Shells.Type.COLOR_CHANGE, Shells.Type.RIPPLE, Shells.Type.GHOST, Shells.Type.THOUSAND_FLOWERS]:
 		var ball := Fireworks.new()
-		_give_pool(ball)
 		ball._shells.burst(type, Vector3(0.0, 0.0, -210.0))
 		var nearest := -INF
 		var farthest := INF
-		for i in ball._next:
+		for i: int in _stars_of(ball):
 			var z := Ballistics.position(ball._p0[i], ball._v0[i], Fireworks.DRAG[ball._kind[i]], 0.0, ball._end[i]).z
 			nearest = maxf(nearest, z)
 			farthest = minf(farthest, z)
@@ -397,7 +393,6 @@ func _init() -> void:
 	# A rocket of the viewer shoots one down, and a new one comes from the top.
 	lottery._view = Vector2(1280, 720)
 	lottery._scale = 0.72
-	_give_pool(lottery)
 	_check("not hit before they come", not lottery._fortunes.hit(Vector2(640, 0), 100.0))
 	lottery.now += 7.0
 	for i in 300:
@@ -480,18 +475,55 @@ func _init() -> void:
 		_check("passes the text once", absf(ScreenRocket.path(rocket._from, rocket._bend, rocket._hit, rocket.crossing_part()).z) < 1.0)
 	knocker.free()
 
+	# Every star is drawn on the side of the text where it flies, and slots never mix.
+	_check("star groups", StarPools.side_of(-200.0, 300.0, 1.6) == StarPools.Place.BEHIND
+			and StarPools.side_of(-200.0, 900.0, 1.6) == StarPools.Place.BOTH
+			and StarPools.side_of(3.0, 0.0, 2.4) == StarPools.Place.FRONT
+			and StarPools.side_of(0.0, 0.0, 2.4) == StarPools.Place.BOTH)
+	var pools := StarPools.new()
+	var slots := {}
+	for i in 1000:
+		slots[pools.take(i % 3, i / 3 % 3, 5.0, 0.0)] = true
+	_check("every star has its own slot: %d" % slots.size(), slots.size() == 1000 and slots.keys().max() < pools.size)
+	pools.trim(6.0)
+	_check("burned out stars are not drawn", pools.drawn() == 0)
+
+	# A slow computer gets a lighter picture, a fast one keeps the sharp one.
+	var fast := Quality.new()
+	_run_quality(fast, func(_level: int) -> float: return 1.0 / 60.0, 60.0)
+	_check("full quality on a fast computer", fast.level == 0)
+	var weak := Quality.new()
+	_run_quality(weak, func(level: int) -> float: return [0.04, 0.03, 0.016, 0.016][level], 200.0)
+	_check("lighter until it runs: %d" % weak.level, weak.level == 2)
+	var software := Quality.new()
+	_run_quality(software, func(level: int) -> float: return [0.2, 0.15, 0.1, 0.06][level], 60.0)
+	_check("the lightest on a very slow computer", software.level == 3)
+	var capped := Quality.new()
+	_run_quality(capped, func(_level: int) -> float: return 1.0 / 30.0, 120.0)
+	_check("a browser that saves power stays sharp", capped.level == 0)
+	var passing := Quality.new()
+	_run_quality(passing, func(_level: int) -> float: return 0.045, 4.0)
+	_run_quality(passing, func(_level: int) -> float: return 0.016, 120.0)
+	_check("sharp again after a passing slowness", passing.level == 0)
+	_check("software rendering is recognized", Quality.is_software("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))")
+			and not Quality.is_software("ANGLE (Intel, Intel(R) HD Graphics 4000 Direct3D11)"))
+
 	print("FAILED: %d" % _failures if _failures else "All tests passed")
 	quit(1 if _failures else 0)
 
 
-## A show outside the tree has no room for stars yet.
-func _give_pool(show: Fireworks) -> void:
-	for pool in [show._p0, show._v0, show._birth, show._end, show._kind, show._color]:
-		pool.resize(Fireworks.POOL_SIZE)
-	show._block_end.resize(Fireworks.BLOCK_COUNT)
-	show._multimesh.use_colors = true
-	show._multimesh.use_custom_data = true
-	show._multimesh.instance_count = Fireworks.POOL_SIZE
+## The stars that have been lit in a show.
+func _stars_of(show: Fireworks) -> Array:
+	return range(show._birth.size()).filter(func(i: int) -> bool: return show._birth[i] > -1000.0)
+
+
+## `frame` gives the length of a frame on each level.
+func _run_quality(quality: Quality, frame: Callable, seconds: float) -> void:
+	var time := 0.0
+	while time < seconds:
+		var length: float = frame.call(quality.level)
+		quality.advance(length)
+		time += length
 
 
 func _check(label: String, ok: bool) -> void:

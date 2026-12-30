@@ -74,7 +74,7 @@ func _fly(side: float, height: float, z: float, pair: PackedColorArray, turn: fl
 	_show._end[index] = duration
 	_show._write_motion(index)
 	# The fraction of the kind tells the shader which way the offset starts.
-	_show._multimesh.set_instance_custom_data(index, Color(z, 0.0, duration * 1.6, KIND + (0.75 if turn > 0.0 else 0.25)))
+	_show._pools.set_custom(index, Color(z, 0.0, duration * 1.6, KIND + (0.75 if turn > 0.0 else 0.25)))
 
 	# Balls of fire that drip from the head, and the fine glitter around them.
 	var drips := int(duration * 36.0)

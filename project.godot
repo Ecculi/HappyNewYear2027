@@ -28,6 +28,7 @@ project/assembly_name="Hyvää uutta vuotta 2027"
 
 [rendering]
 
+gl_compatibility/item_buffer_size=1024
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)

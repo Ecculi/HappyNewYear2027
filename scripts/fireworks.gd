@@ -33,12 +33,9 @@ const CAMERA_DISTANCE := 1400.0
 const DEPTH_LIGHT := 340.0
 # Room left between the text and the stars that must not reach it.
 const TEXT_GAP := 15.0
-const POOL_SIZE := 10048
-# Slots are handed out in blocks, so that only the used start of the pool is drawn.
-const BLOCK_SIZE := 64
-const BLOCK_COUNT := POOL_SIZE / BLOCK_SIZE
-const TRAIL_SEGMENTS := 10
 const MAX_LIGHTS := 12
+# Parts of the grid at whose corners the light of the sky is computed.
+const SKY_GRID := Vector2i(64, 40)
 const MASK_SCALE := 0.5
 const MAX_ROCKETS := 12
 # Shells beyond this depth count as distant ones.
@@ -59,6 +56,12 @@ const CATCH_SHARE := 0.5
 const TURN_FROM := 0.9
 const TURN_TO := 1.6
 const FINALE_POSITION := Vector3(0.0, -60.0, -150.0)
+
+# Stars that a slow computer can draw fewer of. The rest form figures, such as hearts,
+# faces and clocks, or there is only one of them.
+const THINNED: Array[Kind] = [Kind.CHRYSANTHEMUM, Kind.WILLOW, Kind.FRAGMENT, Kind.EMBER,
+	Kind.POP, Kind.DUST, Kind.DRIFT, Kind.SWIRL_DUST, Kind.PALM, Kind.KAMURO, Kind.STROBE, Kind.FISH, Kind.DRIP,
+	Kind.SMOKE, Kind.CASCADE]
 
 const PALETTE: Array[Color] = [
 	Color(1.0, 0.16, 0.14), Color(1.0, 0.45, 0.08), Color(1.0, 0.78, 0.22),
@@ -86,6 +89,10 @@ const SPECIAL_SHARE := 0.55
 # How many tickets the ordinary rocket has in the draw for the opening of the show;
 # the other numbers have one each.
 const ORDINARY_OPENINGS := 4
+# The smoke of the sky drifts 0.0036 of its texture a second (sky.gdshader). After this
+# many seconds every layer of it has moved by whole textures, so the clock of the sky can
+# start over without a jump.
+const SKY_PERIOD := 10.0 / 0.0036
 
 var running := false
 var santa := Santa.new()
@@ -99,13 +106,14 @@ var now := 0.0
 
 # The clock that the simulated new year replaced; see toggle_new_year.
 var _real_clock := Callable()
-var _multimesh := MultiMesh.new()
+var _pools := StarPools.new()
 var _back_material := ShaderMaterial.new()
 var _front_material := ShaderMaterial.new()
 var _sky_material := ShaderMaterial.new()
 var _text_material := ShaderMaterial.new()
-var _sky := ColorRect.new()
+var _sky := MeshInstance2D.new()
 var _aurora := Aurora.new()
+var _aurora_sharpness := 1.0
 var _snow := Snow.new()
 var _snow_cover := SnowCover.new()
 var _text_fire := TextFire.new(self)
@@ -131,9 +139,6 @@ var _mask_size := Vector2i.ZERO
 var _mask_request := 0
 
 # CPU copy of the flight parameters, needed when a star hits something.
-var _next := 0
-var _block_end := PackedFloat64Array()
-var _used_blocks := 0
 var _p0 := PackedVector3Array()
 var _v0 := PackedVector3Array()
 var _birth := PackedFloat64Array()
@@ -174,26 +179,16 @@ var _world := WorldYear.new(self)
 var _carry := Vector3.ZERO
 
 
+func _init() -> void:
+	for flights in [_p0, _v0, _birth, _end, _kind, _color]:
+		flights.resize(_pools.size)
+	_birth.fill(-1000.0)
+
+
 func _ready() -> void:
-	_p0.resize(POOL_SIZE)
-	_v0.resize(POOL_SIZE)
-	_birth.resize(POOL_SIZE)
-	_end.resize(POOL_SIZE)
-	_kind.resize(POOL_SIZE)
-	_color.resize(POOL_SIZE)
-	_block_end.resize(BLOCK_COUNT)
-
-	_multimesh.transform_format = MultiMesh.TRANSFORM_2D
-	_multimesh.use_colors = true
-	_multimesh.use_custom_data = true
-	_multimesh.mesh = _build_star_mesh()
-	_multimesh.custom_aabb = AABB(Vector3(-1e6, -1e6, -1), Vector3(2e6, 2e6, 2))
-	_multimesh.instance_count = POOL_SIZE
-	_clear_stars()
-
 	_sky_material.shader = preload("res://shaders/sky.gdshader")
 	_sky.material = _sky_material
-	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.mesh = _build_sky_mesh()
 
 	var font := FontVariation.new()
 	font.base_font = ThemeDB.fallback_font
@@ -220,6 +215,8 @@ func _ready() -> void:
 	_mask_text.color = Color.WHITE
 	_mask_text.scale = Vector2.ONE * MASK_SCALE
 	_mask_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# Not the default 512 x 512 before the first text needs it.
+	_mask_viewport.size = Vector2i(2, 2)
 	_mask_viewport.add_child(_mask_text)
 	add_child(_mask_viewport)
 	add_child(_aurora)
@@ -228,7 +225,7 @@ func _ready() -> void:
 
 	# Order matters: the text covers what is behind it, not what is in front.
 	add_child(_sky)
-	_add_star_layer(_back_material, -1.0)
+	_add_star_layer(_back_material, StarPools.Place.BEHIND)
 	add_child(santa)
 	add_child(_gifts)
 	add_child(_snow)
@@ -242,12 +239,14 @@ func _ready() -> void:
 	add_child(_embers)
 	add_child(_fortunes)
 	_fortunes.material = santa.light_material()
-	_add_star_layer(_front_material, 1.0)
+	_add_star_layer(_front_material, StarPools.Place.FRONT)
 	add_child(_screen_rocket)
 	add_child(_snow.front)
 	add_child(_screen_rocket.glass)
 
-	get_viewport().size_changed.connect(_layout)
+	set_quality(1.0, 1.0, 1.0)
+	# Deferred, because the size and the scale of the window change one after the other.
+	get_viewport().size_changed.connect(_on_size_changed, CONNECT_DEFERRED)
 	_layout()
 
 
@@ -298,6 +297,22 @@ func start(message: String) -> void:
 	_layout()
 	if not wave_page:
 		santa.reset()
+	# After the screen has gone dark, so that the prompt does not seem to hang.
+	_later(0.2, _warm_up)
+
+
+## The first draw of a layer compiles its shader, which in a browser can stop the show
+## for a third of a second. The dark opening pause hides that, so every layer is drawn
+## once then, without anything showing.
+func _warm_up() -> void:
+	# A black star of no size, on screen for a few frames.
+	_spawn(Kind.DUST, Vector3.ZERO, Vector3.ZERO, now - 1.0, 1.05, Color.BLACK, 0.0)
+	_text_fire.warm_up()
+	_embers.warm_up()
+	_snow.warm_up()
+	_snow_cover.warm_up()
+	_aurora.warm_up()
+	santa.warm_up()
 
 
 ## Any number may open the show: the one that is drawn becomes due at once.
@@ -318,7 +333,7 @@ func _pick_opening() -> void:
 func stop() -> void:
 	running = false
 	_text.visible = false
-	_aurora.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_aurora.stop()
 	_snow.stop()
 	_text_fire.clear()
 	_embers.clear()
@@ -327,6 +342,8 @@ func stop() -> void:
 	_fortunes.clear()
 	_screen_rocket.clear()
 	santa.stop()
+	# The letters of the show are not needed at the prompt.
+	_clear_text_caches()
 
 
 ## The letters fall off the screen in a random order, or the text comes back.
@@ -556,7 +573,7 @@ func _process(delta: float) -> void:
 	_update_impacts()
 	_update_crackles()
 	_update_color_changes()
-	_trim_pool()
+	_pools.trim(now)
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	if running:
 		_snow.advance(clock.call())
@@ -926,8 +943,7 @@ func _update_color_changes() -> void:
 			continue
 		var color: Color = event.color
 		_color[index] = color
-		# The alpha channel holds the size of the star.
-		_multimesh.set_instance_color(index, Color(color, _multimesh.get_instance_color(index).a))
+		_pools.set_color(index, Color(color, _pools.get_color(index).a))
 
 
 func _burst_hour_shell(at: Vector3, color: Color) -> void:
@@ -1475,6 +1491,9 @@ func _update_lights() -> void:
 	for i in range(_lights.size() - 1, -1, -1):
 		if now - _lights[i].time > 0.2 and _light_level(_lights[i]) < 0.002:
 			_lights.remove_at(i)
+	# Few lights fall on the letters, and most of the time none.
+	var text_positions := PackedVector4Array()
+	var text_colors := PackedVector4Array()
 	for i in _lights.size():
 		var light := _lights[i]
 		var age: float = now - light.time
@@ -1493,28 +1512,37 @@ func _update_lights() -> void:
 		var color: Color = light.color
 		positions[i] = Vector4(screen.x, screen.y, radius * _scale * light.reach, on_text)
 		colors[i] = Vector4(color.r, color.g, color.b, 0.0) * level
+		if on_text > 0.0:
+			text_positions.append(positions[i])
+			text_colors.append(colors[i])
 	_sky_material.set_shader_parameter("light_pos", positions)
 	_sky_material.set_shader_parameter("light_color", colors)
 	_sky_material.set_shader_parameter("light_count", _lights.size())
-	for lit_material: ShaderMaterial in [_back_material, _front_material, _text_material]:
+	_text_material.set_shader_parameter("light_count", text_positions.size())
+	if not text_positions.is_empty():
+		text_positions.resize(MAX_LIGHTS)
+		text_colors.resize(MAX_LIGHTS)
+		_text_material.set_shader_parameter("light_pos", text_positions)
+		_text_material.set_shader_parameter("light_color", text_colors)
+	for lit_material: ShaderMaterial in [_back_material, _front_material]:
 		lit_material.set_shader_parameter("light_pos", positions)
 		lit_material.set_shader_parameter("light_color", colors)
 		lit_material.set_shader_parameter("light_count", _lights.size())
 	santa.set_lights(positions, colors, _lights.size())
 	_snow.set_lights(positions, colors, _lights.size())
 	_snow_cover.set_lights(positions, colors, _lights.size())
-	_sky_material.set_shader_parameter("now", fmod(now, 1000.0))
+	_sky_material.set_shader_parameter("now", fmod(now, SKY_PERIOD))
 
 
 # --- Star pool -----------------------------------------------------------------
 
 func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color: Color, size: float) -> int:
-	if _next % BLOCK_SIZE == 0:
-		_next = _find_block() * BLOCK_SIZE
-	var index := _next
-	_next += 1
-	var block := index / BLOCK_SIZE
-	_block_end[block] = maxf(_block_end[block], birth + life + TRAIL[kind])
+	# The corkscrew swings across the plane of the text, and its tail is a spiral.
+	var spiral := kind == Kind.CORKSCREW
+	var index := _pools.take(
+			StarPools.Tail.LONG if spiral else StarPools.tail_of(TRAIL[kind]),
+			StarPools.Place.BOTH if spiral else StarPools.side_of(p.z, v.z, DRAG[kind]),
+			birth + life + TRAIL[kind], now)
 	_p0[index] = p
 	_v0[index] = v
 	_birth[index] = birth
@@ -1522,102 +1550,67 @@ func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color
 	_kind[index] = kind
 	_color[index] = color
 	_write_motion(index)
-	_multimesh.set_instance_custom_data(index, Color(p.z, v.z, life, kind + randf() * 0.9 + 0.05))
-	_multimesh.set_instance_color(index, Color(color.r, color.g, color.b, size))
+	_pools.set_custom(index, Color(p.z, v.z, life, kind + randf() * 0.9 + 0.05))
+	_pools.set_color(index, Color(color.r, color.g, color.b, size))
 	return index
-
-
-## The first block whose stars have all burned out, or the one closest to it.
-func _find_block() -> int:
-	var best := 0
-	for i in BLOCK_COUNT:
-		if _block_end[i] < now:
-			best = i
-			break
-		if _block_end[i] < _block_end[best]:
-			best = i
-	_block_end[best] = 0.0
-	if best >= _used_blocks:
-		_used_blocks = best + 1
-		_multimesh.visible_instance_count = _used_blocks * BLOCK_SIZE
-	return best
-
-
-## Stops drawing the blocks at the end of the pool once they have burned out.
-func _trim_pool() -> void:
-	var used := _used_blocks
-	while used > 0 and _block_end[used - 1] < now:
-		used -= 1
-	if used != _used_blocks:
-		_used_blocks = used
-		_multimesh.visible_instance_count = used * BLOCK_SIZE
-		# The next star must not go into the hidden rest of a half-filled block.
-		if _next > used * BLOCK_SIZE:
-			_next = 0
 
 
 func _write_motion(index: int) -> void:
 	var p := _p0[index]
 	var v := _v0[index]
-	_multimesh.set_instance_transform_2d(index, Transform2D(
+	_pools.set_motion(index, Transform2D(
 			Vector2(v.x, v.y), Vector2(_birth[index], _end[index]), Vector2(p.x, p.y)))
 
 
 func _clear_stars() -> void:
 	_birth.fill(-1000.0)
-	_block_end.fill(-1000.0)
-	_next = 0
-	_used_blocks = 0
-	_multimesh.visible_instance_count = 0
-	# A lifetime of zero marks a slot as empty for the shader.
-	var empty := PackedFloat32Array()
-	empty.resize(_multimesh.buffer.size())
-	_multimesh.buffer = empty
+	_pools.clear()
 
 
-## One instance is a tapered trail strip plus a quad for the glowing ball.
-## VERTEX.x tells which part it is; UV carries the shape. See stars.gdshader.
-func _build_star_mesh() -> ArrayMesh:
-	var vertices := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i in TRAIL_SEGMENTS + 1:
-		var u := float(i) / TRAIL_SEGMENTS
-		for edge: float in [-1.0, 1.0]:
-			vertices.append(Vector2.ZERO)
-			uvs.append(Vector2(u, edge))
-		if i < TRAIL_SEGMENTS:
-			var a := i * 2
-			indices.append_array([a, a + 1, a + 2, a + 2, a + 1, a + 3])
-	var b := vertices.size()
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-		vertices.append(Vector2(1.0, 0.0))
-		uvs.append(corner)
-	indices.append_array([b, b + 1, b + 2, b + 2, b + 1, b + 3])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-func _add_star_layer(layer_material: ShaderMaterial, side: float) -> void:
+func _add_star_layer(layer_material: ShaderMaterial, side: StarPools.Place) -> void:
 	layer_material.shader = preload("res://shaders/stars.gdshader")
-	layer_material.set_shader_parameter("side", side)
+	layer_material.set_shader_parameter("side", 1.0 if side == StarPools.Place.FRONT else -1.0)
 	layer_material.set_shader_parameter("camera_distance", CAMERA_DISTANCE)
 	layer_material.set_shader_parameter("depth_light", DEPTH_LIGHT)
 	layer_material.set_shader_parameter("kind_drag", DRAG)
 	layer_material.set_shader_parameter("kind_gravity", GRAVITY)
 	layer_material.set_shader_parameter("kind_trail", TRAIL)
-	var layer := MultiMeshInstance2D.new()
-	layer.multimesh = _multimesh
-	layer.material = layer_material
-	add_child(layer)
-	# Instance transforms hold flight data, so automatic culling would be wrong.
-	RenderingServer.canvas_item_set_custom_rect(layer.get_canvas_item(), true, Rect2(-1e6, -1e6, 2e6, 2e6))
+	add_child(_pools.build_layer(side, layer_material))
+
+
+## Lightens the show for a slow computer: draws only a part of the decorative stars, 0 to 1,
+## and smaller northern lights. `ratio` is the number of pixels in a unit of the view.
+func set_quality(share: float, ratio: float, aurora_sharpness: float) -> void:
+	_aurora_sharpness = aurora_sharpness
+	_aurora.layout(_view, _aurora_sharpness)
+	var shares := PackedFloat32Array()
+	for kind: Kind in Kind.values():
+		# The random numbers of the stars run from 0.05 to 0.95.
+		shares.append(0.05 + 0.9 * share if kind in THINNED and share < 1.0 else 1.0)
+	for star_material: ShaderMaterial in [_back_material, _front_material]:
+		star_material.set_shader_parameter("kind_share", shares)
+		star_material.set_shader_parameter("min_width", 0.8 / minf(ratio, 1.0))
+
+
+## A grid over the unit square.
+static func _build_sky_mesh() -> ArrayMesh:
+	var places := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for y in SKY_GRID.y + 1:
+		for x in SKY_GRID.x + 1:
+			places.append(Vector2(x, y) / Vector2(SKY_GRID))
+			if x < SKY_GRID.x and y < SKY_GRID.y:
+				var i := y * (SKY_GRID.x + 1) + x
+				var below := i + SKY_GRID.x + 1
+				indices.append_array([i, i + 1, below, below, i + 1, below + 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = places
+	arrays[Mesh.ARRAY_TEX_UV] = places
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 # --- Layout --------------------------------------------------------------------
@@ -1626,11 +1619,19 @@ func _perspective(z: float) -> float:
 	return CAMERA_DISTANCE / (CAMERA_DISTANCE - z)
 
 
+func _on_size_changed() -> void:
+	# When only the number of pixels changes, the view changes by a rounding error. Fitting
+	# the text again would put out its sparks.
+	var view := get_viewport_rect().size
+	if maxf(absf(view.x - _view.x), absf(view.y - _view.y)) > 3.0:
+		_layout()
+
+
 func _layout() -> void:
 	_view = get_viewport_rect().size
 	_scale = minf(_view.y / 1000.0, _view.x / 700.0)
-	_sky.size = _view
-	_aurora.layout(_view)
+	_sky.scale = _view
+	_aurora.layout(_view, _aurora_sharpness)
 	_snow.layout(_view, _scale)
 	_snow_cover.layout(_view)
 	_sky_material.set_shader_parameter("size", _view)
@@ -1640,15 +1641,27 @@ func _layout() -> void:
 		star_material.set_shader_parameter("view_scale", _scale)
 	if running:
 		# Otherwise the letters of every size the window has had stay in memory.
-		# Fonts shared with the buttons and the text field are left alone.
-		var shared := ThemeDB.fallback_font.get_rids()
-		for rid in _text.font.get_rids():
-			if rid not in shared:
-				TextServerManager.get_primary_interface().font_clear_size_cache(rid)
+		_clear_text_caches()
 		_text.fit(_message, _view)
-		_mask_text.fit(_message, _view)
+		_mask_text.copy_layout(_text)
+		# The letters drawn only to measure the text: a texture of 2 MB.
+		_clear_text_caches(Vector2i(TextLayer.MEASURE_SIZE, 0))
 		santa.layout(_view, _text.bounds.position.y)
 		_update_mask()
+
+
+## Frees the letters of the text font, of one size or of all. Fonts shared with the
+## buttons and the text field are left alone.
+func _clear_text_caches(size := Vector2i.ZERO) -> void:
+	var server := TextServerManager.get_primary_interface()
+	var shared := ThemeDB.fallback_font.get_rids()
+	for rid in _text.font.get_rids():
+		if rid in shared:
+			continue
+		if size == Vector2i.ZERO:
+			server.font_clear_size_cache(rid)
+		else:
+			server.font_remove_size_cache(rid, size)
 
 
 ## Renders the text once off-screen and keeps its pixels for collision tests.

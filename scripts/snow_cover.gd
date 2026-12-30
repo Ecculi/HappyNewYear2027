@@ -23,6 +23,8 @@ var _mask := PackedByteArray()
 var _mask_size := Vector2i.ZERO
 var _depth := 1.0
 var _map_ready := false
+# Draws one frame although there is no snow; see warm_up().
+var _warm := 0
 
 
 func _init() -> void:
@@ -75,8 +77,23 @@ func set_lights(positions: PackedVector4Array, colors: PackedVector4Array, count
 	_material.set_shader_parameter("light_count", count)
 
 
+## Draws the cover once with no snow and the map once at its smallest, which compiles
+## both shaders ahead of time.
+func warm_up() -> void:
+	_warm = 1
+	visible = true
+	_map_canvas.size = Vector2(_map.size)
+	_map.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
 ## `snowfall` is the strength of the snowfall right now, 0 to 1.
 func advance(delta: float, snowfall: float) -> void:
+	if _warm > 0:
+		_warm -= 1
+		_material.set_shader_parameter("cover", cover)
+		return
+	if cover <= 0.0:
+		visible = false
 	if snowfall > 0.0:
 		cover = minf(cover + delta * snowfall / GATHER_SECONDS, 1.0)
 	elif cover > 0.0:

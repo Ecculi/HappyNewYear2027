@@ -26,12 +26,18 @@ var _unit := 1.0
 var _pixel := 2.0
 var _material := ShaderMaterial.new()
 var _free := PackedInt32Array()
+# The sparks in use, so that a frame need not look at the free ones.
+var _active := PackedInt32Array()
 var _state := PackedByteArray()
 # Whether the spark has left the front of the letter it broke on.
 var _loose := PackedByteArray()
 var _position := PackedVector2Array()
 var _velocity := PackedVector2Array()
 var _end := PackedFloat64Array()
+# Start and length of the burning, as the shader gets them.
+var _burning := PackedVector2Array()
+# Draws one frame although no spark is in use; see warm_up().
+var _warm := 0
 
 
 func _init() -> void:
@@ -40,6 +46,7 @@ func _init() -> void:
 	_position.resize(COUNT)
 	_velocity.resize(COUNT)
 	_end.resize(COUNT)
+	_burning.resize(COUNT)
 	_material.shader = preload("res://shaders/embers.gdshader")
 	material = _material
 	multimesh = MultiMesh.new()
@@ -62,8 +69,15 @@ func clear() -> void:
 	for i in COUNT:
 		_free[i] = i
 		multimesh.set_instance_custom_data(i, Color(0.0, 0.0, 0.0, 0.0))
+	_active.clear()
 	resting = 0
 	visible = false
+
+
+## Draws the layer once with nothing in it, which compiles its shader ahead of time.
+func warm_up() -> void:
+	_warm = 1
+	visible = true
 
 
 func set_mask(mask: PackedByteArray, mask_size: Vector2i, unit: float, pixel: float) -> void:
@@ -90,6 +104,7 @@ func add(at: Vector2, velocity: Vector2, color: Color, size: float, now: float) 
 		return
 	var i := _free[-1]
 	_free.resize(_free.size() - 1)
+	_active.append(i)
 	_position[i] = at * _unit + Vector2(_mask_size) * 0.5
 	_velocity[i] = velocity * _unit
 	_state[i] = FLYING
@@ -105,16 +120,19 @@ func advance(delta: float, now: float) -> void:
 	_material.set_shader_parameter("now", now)
 	var slowdown := exp(-DRAG * delta)
 	var pull := GRAVITY * _unit * delta
-	for i in COUNT:
-		var state := _state[i]
-		if state == FREE:
-			continue
+	for k in range(_active.size() - 1, -1, -1):
+		var i := _active[k]
 		if now >= _end[i]:
 			_release(i)
-		elif state == FLYING:
+		elif _state[i] == FLYING:
 			_velocity[i] = _velocity[i] * slowdown + Vector2(0.0, pull)
 			_fly(i, delta, now)
-	if _free.size() == COUNT:
+		if _state[i] == FREE:
+			_active[k] = _active[-1]
+			_active.resize(_active.size() - 1)
+	if _warm > 0:
+		_warm -= 1
+	elif _active.is_empty():
 		visible = false
 
 
@@ -124,9 +142,13 @@ func _fly(i: int, delta: float, now: float) -> void:
 	# At most one pixel at a time, so that not even a thin line is jumped over.
 	var steps := ceili(v.length() * delta)
 	var part := delta / maxi(steps, 1)
+	# The test of _is_letter() written out: this loop is the hot spot of a frame.
+	var width := _mask_size.x
+	var height := _mask_size.y
 	for step in steps:
 		var next := p + v * part
-		if not _is_letter(next.x, next.y):
+		if next.x < 0.0 or next.y < 0.0 or next.x >= width or next.y >= height \
+				or _mask[int(next.y) * width + int(next.x)] <= 127:
 			_loose[i] = 1
 			p = next
 			continue
@@ -154,7 +176,7 @@ func _fly(i: int, delta: float, now: float) -> void:
 	if p.y > _mask_size.y + 10.0 or p.x < -10.0 or p.x > _mask_size.x + 10.0:
 		_release(i)
 	else:
-		_place(i, multimesh.get_instance_transform_2d(i).y)
+		_place(i, _burning[i])
 
 
 ## The direction out of the letter around a point on its edge.
@@ -175,8 +197,9 @@ func _is_letter(x: float, y: float) -> bool:
 
 func _burn(i: int, now: float, life: float, at_rest: bool) -> void:
 	_end[i] = now + life
+	_burning[i] = Vector2(now, life)
 	multimesh.set_instance_custom_data(i, Color(1.0, 1.0 if at_rest else 0.0, randf(), 0.0))
-	_place(i, Vector2(now, life))
+	_place(i, _burning[i])
 
 
 func _place(i: int, burning: Vector2) -> void:

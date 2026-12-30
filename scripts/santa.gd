@@ -51,6 +51,8 @@ var _direction := 1.0
 var _time := 0.0
 var _wait := INF
 var _dust := 0.0
+# Draws one frame although not flying; see warm_up().
+var _warm := 0
 
 
 func _ready() -> void:
@@ -87,6 +89,15 @@ func _ready() -> void:
 	body.material = _material
 	add_child(body)
 	visible = false
+
+
+## Draws the sleigh once, far too small to cover a pixel, which compiles its shader
+## ahead of time. Culling would skip it off the screen or fully transparent.
+func warm_up() -> void:
+	_warm = 1
+	visible = true
+	position = Vector2(0.1, 0.1)
+	scale = Vector2.ONE * 0.0001
 
 
 ## Starts waiting for the first flight.
@@ -134,7 +145,11 @@ func set_lights(positions: PackedVector4Array, colors: PackedVector4Array, count
 
 
 func advance(delta: float) -> void:
+	if _warm > 0:
+		_warm -= 1
+		return
 	if not flying:
+		visible = false
 		_wait -= delta
 		if _wait > 0.0:
 			return

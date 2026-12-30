@@ -46,6 +46,9 @@ var _started := INF
 var _spread := 0.0
 var _rate := 1.0
 var _strength := 1.0
+# A speck with the same shader, drawn once; see warm_up().
+var _warmer: MeshInstance2D
+var _warm := 0
 
 
 func _init(show: Fireworks) -> void:
@@ -55,6 +58,31 @@ func _init(show: Fireworks) -> void:
 	_material.set_shader_parameter("glow", GLOW_SECONDS)
 	material = _material
 	visible = false
+
+
+## Draws a dark speck once, which compiles the shader ahead of time.
+func warm_up() -> void:
+	if _warmer == null:
+		_warmer = MeshInstance2D.new()
+		_warmer.material = _material
+		_warmer.mesh = _build_speck()
+		# Not a child, because this layer itself is hidden while nothing burns.
+		add_sibling(_warmer)
+	_warmer.visible = true
+	_warm = 2
+
+
+static func _build_speck() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(1, 1), Vector2(3, 1), Vector2(1, 3)])
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
+	# The fire never reaches it.
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1e6), Vector2(0, 1e6), Vector2(0, 1e6)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2])
+	var speck := ArrayMesh.new()
+	speck.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return speck
 
 
 func clear() -> void:
@@ -259,6 +287,9 @@ func _build(loops: Array[PackedVector2Array], size: Vector2i, pixel: float, orig
 
 
 func advance(delta: float, now: float) -> void:
+	if _warm > 0:
+		_warm -= 1
+		_warmer.visible = _warm > 0
 	if _started == INF or not _ready_to_burn:
 		return
 	var elapsed := (now - _started) * _rate

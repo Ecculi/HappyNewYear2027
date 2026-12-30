@@ -31,6 +31,8 @@ var _manual := false
 var _manual_start := 0.0
 var _manual_display := 0
 var _hide_start := INF
+# Draws one frame although it does not snow; see warm_up().
+var _warm := 0
 
 
 static func is_turn(period: int) -> bool:
@@ -99,11 +101,17 @@ func toggle(clock: float) -> void:
 	_hide_start = INF
 
 
+## Draws both layers once with no flakes showing, which compiles their shader ahead of time.
+func warm_up() -> void:
+	_warm = 1
+
+
 func advance(clock: float) -> void:
 	var level := _level(clock)
 	strength = level * _amount
-	back.visible = level > 0.0
+	back.visible = level > 0.0 or _warm > 0
 	front.visible = back.visible
+	_warm = maxi(_warm - 1, 0)
 	if back.visible:
 		_material.set_shader_parameter("amount", strength)
 		_material.set_shader_parameter("time", _phase + clock - (_manual_start if _manual else _display * Aurora.PERIOD))

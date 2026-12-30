@@ -41,6 +41,8 @@ var _area := Vector2.ONE
 var _falling: Array[Dictionary] = []
 var _fall_time := 0.0
 var _opacity := 1.0
+# Widths of the lines, measured once, so that drawing needs no letters of the measuring size.
+var _widths := PackedFloat32Array()
 
 
 func fit(message: String, area: Vector2) -> void:
@@ -68,6 +70,9 @@ func fit(message: String, area: Vector2) -> void:
 			high = middle - 1
 	font_size = low
 	lines = _wrap(message, box.x, font_size)
+	_widths.clear()
+	for line in lines:
+		_widths.append(_width(line, font_size))
 	var block := _block_size(lines, font_size)
 	var total := Vector2(maxf(block.x, logo.x), block.y + gap + logo.y)
 	bounds = Rect2((area - total) * 0.5, total)
@@ -191,15 +196,27 @@ func _draw_falling() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## The same lines as another layer with the same font, without fitting them again.
+func copy_layout(other: TextLayer) -> void:
+	_area = other._area
+	lines = other.lines.duplicate()
+	font_size = other.font_size
+	bounds = other.bounds
+	logo_rect = other.logo_rect
+	texture_filter = other.texture_filter
+	_widths = other._widths.duplicate()
+	queue_redraw()
+
+
 func _draw() -> void:
 	if not _falling.is_empty():
 		_draw_falling()
 		return
 	var ink := Color(color, color.a * _opacity)
 	var y := bounds.position.y + font.get_ascent(font_size)
-	for line in lines:
-		var x := (_area.x - _width(line, font_size)) * 0.5
-		draw_string(font, Vector2(x, y), line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+	for i in lines.size():
+		var x := (_area.x - _widths[i]) * 0.5
+		draw_string(font, Vector2(x, y), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 		y += font.get_height(font_size)
 	if logo_rect.has_area():
 		draw_texture_rect(LOGO, logo_rect, false, ink)

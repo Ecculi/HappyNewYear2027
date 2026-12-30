@@ -37,6 +37,11 @@ uniform float side = 1.0;
 uniform float kind_drag[KINDS];
 uniform float kind_gravity[KINDS];
 uniform float kind_trail[KINDS];
+// Which part of the stars of each kind is drawn, and how much brighter the rest burn to
+// make up for the others; see Fireworks.set_quality.
+uniform float kind_share[KINDS];
+// The thinnest tail, about a pixel of the screen.
+uniform float min_width = 0.8;
 // The lights of the bursts, as in sky.gdshader. They show the smoke of the rockets.
 uniform vec4 light_pos[LIGHTS];
 uniform vec4 light_color[LIGHTS];
@@ -116,7 +121,7 @@ void vertex() {
 	v_z = 0.0;
 
 	bool dead = life <= 0.0 || age < 0.0 || age > end_age + trail || (v_ball > 0.5 && age > end_age)
-			|| (kind == SMOKE && v_ball < 0.5);
+			|| (kind == SMOKE && v_ball < 0.5) || seed > kind_share[kind];
 	// Neither does the layer need what is wholly on the other side of the text. Depth
 	// changes in one direction only, so checking both ends of the trail is enough.
 	float head_z = 0.0;
@@ -151,6 +156,7 @@ void vertex() {
 			// Dark most of the time, with short bright blinks in its own rhythm.
 			glow *= 1.8 * step(0.78, fract(now * (2.6 + 2.0 * seed) + seed * 17.0));
 		}
+		glow /= sqrt(min(kind_share[kind], 1.0));
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
 		v_color = COLOR.rgb * glow * near;
 
@@ -183,8 +189,10 @@ void vertex() {
 			// Tails pile up in the middle of a large burst and would burn it white, so those
 			// of the near stars grow neither brighter nor wider.
 			float excess = max(near, 1.0);
-			float width = max(size / sqrt(excess) * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), 0.8);
+			float width = max(size / sqrt(excess) * 1.15 * perspective(p.z) * (1.0 - 0.75 * UV.x), min_width);
 			VERTEX = s + n * UV.y * width;
+			// Widened to fill the coarse pixels of a slow computer, but not brightened.
+			v_color *= 0.8 / max(min_width, 0.8);
 			v_z = p.z;
 			v_color *= (1.0 - smoothstep(0.0, trail, age - end_age)) / excess;
 		}
