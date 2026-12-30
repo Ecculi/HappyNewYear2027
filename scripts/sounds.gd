@@ -27,16 +27,17 @@ enum Level { NORMAL, BOOST, MUTED }
 
 ## What the boost plays instead of the ordinary sounds. They are files of their own,
 ## because in a browser the engine plays the sounds without any effects.
-const BOOSTED: Dictionary[AudioStream, AudioStream] = {
-	preload("res://audio/launch.wav"): preload("res://audio/boost/launch.wav"),
-	preload("res://audio/launch2.wav"): preload("res://audio/boost/launch2.wav"),
-	preload("res://audio/sputter.wav"): preload("res://audio/boost/sputter.wav"),
-	preload("res://audio/whistle1.wav"): preload("res://audio/boost/whistle1.wav"),
-	preload("res://audio/whistle2.wav"): preload("res://audio/boost/whistle2.wav"),
-	preload("res://audio/streak.wav"): preload("res://audio/boost/streak.wav"),
-	preload("res://audio/spiral.wav"): preload("res://audio/boost/spiral.wav"),
-	preload("res://audio/boom1.wav"): preload("res://audio/boost/boom1.wav"),
-	preload("res://audio/boom2.wav"): preload("res://audio/boost/boom2.wav"),
+const BOOSTED: Dictionary[AudioStream, Array] = {
+	preload("res://audio/launch.wav"): [preload("res://audio/boost/launch.wav")],
+	preload("res://audio/launch2.wav"): [preload("res://audio/boost/launch2.wav")],
+	preload("res://audio/sputter.wav"): [preload("res://audio/boost/sputter.wav")],
+	preload("res://audio/whistle1.wav"): [preload("res://audio/boost/whistle1.wav")],
+	preload("res://audio/whistle2.wav"): [preload("res://audio/boost/whistle2.wav")],
+	preload("res://audio/streak.wav"): [preload("res://audio/boost/streak.wav")],
+	preload("res://audio/spiral.wav"): [preload("res://audio/boost/spiral.wav")],
+	preload("res://audio/crackle.wav"): [preload("res://audio/boost/crackle.wav")],
+	preload("res://audio/boom1.wav"): [preload("res://audio/boost/boom1.wav"), preload("res://audio/boost/boom3.wav")],
+	preload("res://audio/boom2.wav"): [preload("res://audio/boost/boom2.wav")],
 }
 # How much louder the boost is, in decibels.
 const BOOST_RISE := 7.0
@@ -180,7 +181,8 @@ func _play(stream: AudioStream, volume: float, pitch: float) -> void:
 		return
 	if level == Level.BOOST:
 		volume = boosted_volume(stream, volume)
-		stream = BOOSTED.get(stream, stream)
+		if stream in BOOSTED:
+			stream = BOOSTED[stream].pick_random()
 	# Skips players still in use, so that short sounds do not cut off a long one.
 	for i in _players.size():
 		if not _players[_next].playing:

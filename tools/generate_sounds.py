@@ -223,67 +223,127 @@ def drive(samples, amount):
     return [math.tanh(s / top * amount) for s in samples]
 
 
-def mighty_boom(seconds, pitch, rumble):
-    """The boom of the boost: a hard crack, a punch in the chest and a long low rumble.
-    The overtones of the punch carry the bass to speakers too small for it."""
-    out, low, lower, phase = [], 0.0, 0.0, 0.0
-    for i in range(int(RATE * seconds)):
+# The sounds of the boost follow measurements of real recordings (New Year's fireworks
+# heard from a street, in the public domain on Wikimedia Commons). Nothing of the
+# recordings themselves is used, only what they show:
+# - A blast is a pressure wave without any tone. It falls by 10 dB in 0.02 s, by 20 dB in
+#   about 0.1 s and by 30 dB in about 0.4 s, and its tail is made of echoes.
+# - The hiss of a rocket swells in about 0.15 s, is strongest at 2 to 12 kHz and darkens
+#   as the rocket gets farther away.
+# - A whistle lies at 2.7 to 5 kHz, has strong overtones and glides down, not up.
+
+
+def add_wave(out, start, level, width):
+    """The pressure wave of an explosion: a sudden peak and a longer, shallower suction.
+    A `width` of a few milliseconds sounds large and deep, a fraction of one like a snap."""
+    first = int(start * RATE)
+    count = min(int(width * 9 * RATE), len(out) - first)
+    step = 1 / (width * RATE)
+    for i in range(count):
+        x = i * step
+        out[first + i] += level * (1 - x) * math.exp(-x)
+
+
+def echo_level(t):
+    """How loud the echoes are after `t` seconds, measured from the recordings."""
+    points = [(0.0, -4), (0.02, -12), (0.1, -21), (0.4, -31), (1.0, -42), (2.5, -62)]
+    for (t0, a), (t1, b) in zip(points, points[1:]):
+        if t < t1:
+            return 10 ** ((a + (b - a) * (t - t0) / (t1 - t0)) / 20)
+    return 0.0
+
+
+def blast(seconds, width, bass, echoes=900):
+    out = [0.0] * int(RATE * seconds)
+    add_wave(out, 0.0, 1.0, width)
+    add_wave(out, 0.0007, 0.5, width * 0.12)
+    # The ground and the houses near by answer one by one.
+    for _ in range(4):
+        t = random.uniform(0.05, 0.42)
+        add_wave(out, t, random.uniform(0.7, 1.5) * echo_level(t) * 1.6, width * (1.3 + 2 * t))
+    # Farther away the echoes run together, and lose their high sounds on the way.
+    for _ in range(echoes):
+        t = seconds * 0.97 * random.random() ** 2.2
+        wide = width * random.uniform(0.1, 1.0) * (0.5 + 2.2 * t)
+        add_wave(out, t, random.choice((-1, 1)) * random.uniform(0.2, 1.0) * echo_level(t) * 0.75, wide)
+    # The air rolls: a low noise without a pitch, felt more than heard.
+    low = lower = 0.0
+    for i in range(len(out)):
         t = i / RATE
-        noise = random.uniform(-1, 1)
-        a = 0.014 + 0.6 * math.exp(-t * 32)
-        low += a * (noise - low)
-        lower += 0.035 * (low - lower)
-        phase += 2 * math.pi * (pitch + 120 * math.exp(-t * 20)) / RATE
-        punch = math.sin(phase) + 0.45 * math.sin(2 * phase) + 0.25 * math.sin(3 * phase)
-        out.append(low * 1.5 * math.exp(-t * 10)
-                   + lower * 5.5 * math.exp(-t * rumble)
-                   + 1.3 * punch * min(t / 0.002, 1.0) * math.exp(-t * 4.2))
-    return drive(out, 2.6)
+        low += 0.022 * (random.uniform(-1, 1) - low)
+        lower += 0.022 * (low - lower)
+        out[i] += bass * lower * min(t / 0.004, 1.0) * (6.0 * math.exp(-t * 11) + 1.6 * math.exp(-t * 2.6))
+    for i in range(len(out)):
+        out[i] *= min((len(out) - i) / (0.5 * RATE), 1.0)
+    return drive(out, 3.6)
 
 
-def angry_hiss(seconds, start, end, rough=0.6, thump=0.5, fall=0.9, tone=None):
-    """The rises of the boost: a tearing hiss whose colour glides from `start` to `end` Hz,
-    with the kick of the take-off below it. `tone` adds a whistle or a warble."""
-    out, low, band, gate, target = [], 0.0, 0.0, 1.0, 1.0
-    for i in range(int(RATE * seconds)):
+def rise(seconds, bright, dark, rough=0.35, body=0.35, kick=0.5, tone=None, hiss=1.0):
+    """A rocket takes off with a kick and tears away. Its hiss glides from `bright` to
+    `dark` Hz. `tone` adds a whistle."""
+    out = [0.0] * int(RATE * seconds)
+    low = band = deep = 0.0
+    gate = target = 1.0
+    for i in range(len(out)):
         t = i / RATE
         glide = t / seconds
         noise = random.uniform(-1, 1)
-        # A resonant filter: a hiss with a pitch sounds sharper than plain noise.
-        f = 2 * math.sin(math.pi * (start + (end - start) * glide) / RATE)
+        f = 2 * math.sin(math.pi * min(bright * (dark / bright) ** glide, 5000) / RATE)
         low += f * band
-        band += f * (noise - low - 0.55 * band)
-        # The motor burns in tatters.
-        if i % 110 == 0:
-            target = 1 - rough * random.random()
-        gate += 0.06 * (target - gate)
-        envelope = min(t / 0.012, 1.0) * (1 - glide) ** fall
-        kick = math.sin(2 * math.pi * (60 * t + 2.2 * (1 - math.exp(-t * 22)))) * min(t / 0.003, 1.0) * math.exp(-t * 9)
-        sample = (band + 0.3 * noise) * gate
+        band += f * (noise - low - 1.3 * band)
+        deep += 0.06 * (noise - deep)
+        # The burning is uneven, and the wind tears at the sound.
+        if i % 160 == 0:
+            target = 1 - rough * random.random() ** 0.7
+        gate += 0.03 * (target - gate)
+        air = 0.45 * noise * (1 - glide) ** 2
+        swell = min(t / 0.13, 1.0) ** 1.6
+        # Loud while it is close, then it is soon far away.
+        away = 1.0 if glide < 0.28 else 10 ** (-2.0 * (glide - 0.28) / 0.72)
+        sample = hiss * (band + air + body * 2.5 * deep) * gate * swell * away
         if tone:
             sample += tone(t, glide)
-        out.append(sample * envelope + thump * 1.6 * kick)
-    return drive(out, 2.2)
+        out[i] = sample * min((1 - glide) / 0.08, 1.0)
+    if kick:
+        add_wave(out, 0.0, kick, 0.0028)
+        for _ in range(60):
+            t = 0.25 * random.random() ** 2
+            add_wave(out, t, random.choice((-1, 1)) * kick * echo_level(t), 0.0016)
+    return drive(out, 1.7)
 
 
-def whistling(start, end, wobble, level):
-    phase = [0.0]
+def screamer(start, end, level, turn=0.0):
+    """The tone of a whistling rocket. With `turn` it spins and comes and goes."""
+    phase, drift = [0.0], [0.0]
 
     def tone(t, glide):
-        frequency = (start + (end - start) * glide ** 0.7) * (1 + wobble * math.sin(2 * math.pi * 7.5 * t))
+        drift[0] = 0.999 * drift[0] + random.gauss(0, 0.00025)
+        frequency = (start + (end - start) * glide) * (1 + drift[0])
+        swell = 1.0
+        if turn:
+            spin = math.sin(turn * t)
+            frequency *= 1 + 0.05 * spin
+            swell = 0.5 + 0.5 * spin
         phase[0] += 2 * math.pi * frequency / RATE
-        return level * (math.sin(phase[0]) + 0.4 * math.sin(2 * phase[0]) + 0.2 * math.sin(3 * phase[0]))
+        sound = math.sin(phase[0]) + 0.3 * math.sin(2 * phase[0] + 0.6)
+        if frequency < 4800:
+            sound += 0.2 * math.sin(3 * phase[0] + 1.1)
+        return level * sound * swell * min(t / 0.03, 1.0) * (1 - 0.6 * glide)
     return tone
 
 
-def warble(turn=14.0):
-    phase = [0.0]
-
-    def tone(t, glide):
-        spin = math.sin(turn * t)
-        phase[0] += 2 * math.pi * (900 + 500 * glide) * (1 + 0.09 * spin) / RATE
-        return (0.55 + 0.45 * spin) * (0.8 * math.sin(phase[0]) + 0.3 * math.sin(2 * phase[0]))
-    return tone
+def crackles(seconds, count):
+    """Stars that go off one after another: every snap is a tiny blast with its echoes."""
+    out = [0.0] * int(RATE * seconds)
+    for _ in range(count):
+        start = (seconds - 0.2) * random.triangular(0, 1, 0.25)
+        level = random.uniform(0.15, 1.0) ** 1.5
+        width = random.uniform(0.00012, 0.0004)
+        add_wave(out, start, level, width)
+        for _ in range(14):
+            t = 0.12 * random.random() ** 2
+            add_wave(out, start + t, random.choice((-1, 1)) * level * echo_level(t) * 1.3, width * random.uniform(1, 3))
+    return drive(out, 1.8)
 
 
 random.seed(2027)
@@ -306,15 +366,16 @@ save("fire.wav", fire())
 save("pop.wav", pop())
 save("knock.wav", knock())
 
-# The louder versions for the boost of the speaker button. As long as the ordinary ones,
-# because the sounds are stretched to the flight of the rocket.
+# The more real and louder versions for the boost of the speaker button.
 (OUT / "boost").mkdir(exist_ok=True)
-save("boost/boom1.wav", mighty_boom(2.4, 50, 2.0), 0.95)
-save("boost/boom2.wav", mighty_boom(2.8, 41, 1.6), 0.95)
-save("boost/launch.wav", angry_hiss(1.6, 1500, 4200))
-save("boost/launch2.wav", angry_hiss(2.1, 1100, 3400, 0.7, 0.7))
-save("boost/sputter.wav", angry_hiss(1.3, 2000, 5000, 0.95, 0.5))
-save("boost/whistle1.wav", angry_hiss(1.9, 1800, 4200, 0.6, 0.4, 0.7, whistling(1300, 2600, 0.0, 0.5)))
-save("boost/whistle2.wav", angry_hiss(2.0, 3400, 2200, 0.6, 0.4, 0.7, whistling(2200, 1500, 0.015, 0.5)))
-save("boost/streak.wav", angry_hiss(0.9, 5200, 900, 0.5, 0.3, 1.8))
-save("boost/spiral.wav", angry_hiss(3.2, 1400, 3200, 0.5, 0.4, 0.8, warble()))
+save("boost/boom1.wav", blast(1.9, 0.0032, 1.5), 0.95)
+save("boost/boom2.wav", blast(2.3, 0.0048, 2.2), 0.95)
+save("boost/boom3.wav", blast(1.7, 0.0023, 1.1), 0.95)
+save("boost/launch.wav", rise(1.15, 5000, 1500))
+save("boost/launch2.wav", rise(1.4, 4200, 1100, 0.45, 0.5, 0.6))
+save("boost/sputter.wav", rise(1.05, 4800, 1800, 0.95, 0.4, 0.45))
+save("boost/whistle1.wav", rise(1.7, 4500, 2500, 0.3, 0.2, 0.4, screamer(4700, 3200, 0.5), 0.45), 0.6)
+save("boost/whistle2.wav", rise(1.7, 4500, 2500, 0.3, 0.2, 0.4, screamer(2900, 2600, 0.5), 0.45), 0.6)
+save("boost/streak.wav", rise(0.75, 5000, 900, 0.3, 0.6, 0.25))
+save("boost/spiral.wav", rise(2.4, 4000, 1800, 0.4, 0.3, 0.4, screamer(3300, 2700, 0.4, 14.0), 0.6))
+save("boost/crackle.wav", crackles(1.3, 75))

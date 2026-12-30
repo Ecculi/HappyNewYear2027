@@ -475,10 +475,10 @@ func _init() -> void:
 		_check("passes the text once", absf(ScreenRocket.path(rocket._from, rocket._bend, rocket._hit, rocket.crossing_part()).z) < 1.0)
 	knocker.free()
 
-	# The boost keeps the timing of the rises and has a louder version of each of them.
+	# The boost has a version of its own of every rise, none of them longer than the flight.
 	for rise in Sounds.RISES:
 		_check("boosted rise %s" % rise.stream.resource_path, rise.stream in Sounds.BOOSTED
-				and absf(rise.stream.get_length() - Sounds.BOOSTED[rise.stream].get_length()) < 0.01)
+				and Sounds.BOOSTED[rise.stream][0].get_length() <= rise.stream.get_length())
 	var sounds := Sounds.new()
 	_check("the boost is louder", Sounds.boosted_volume(Sounds.LAUNCH, -25.0) > -20.0
 			and Sounds.boosted_volume(Sounds.BOOMS[0], 0.0) == Sounds.BOOST_LIMIT)
