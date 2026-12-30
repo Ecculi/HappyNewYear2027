@@ -5,6 +5,8 @@ var _failures := 0
 
 
 func _init() -> void:
+	# The same numbers every time: the page is published only if the tests pass.
+	seed(2027)
 	var p0 := Vector3(10, 20, 90)
 	var v0 := Vector3(300, -250, -400)
 	var k := 1.6
@@ -309,6 +311,8 @@ func _init() -> void:
 		for x in range(20, 80):
 			if x < 26 or x >= 74 or y >= 84:
 				cup[y * 100 + x] = 255
+	# Whatever the tests before this one have drawn.
+	seed(2027)
 	var embers := Embers.new()
 	embers.set_mask(cup, Vector2i(100, 100), 0.5, 2.0)
 	for i in 500:
