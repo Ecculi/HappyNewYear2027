@@ -11,6 +11,7 @@ uniform float glow = 2.5;
 // Half width of the line with its halo, and height of the flames, in pixels.
 uniform float width = 10.0;
 uniform float height = 30.0;
+uniform float strength = 1.0;
 
 varying vec2 v_place;
 varying vec3 v_part;
@@ -69,5 +70,5 @@ void fragment() {
 			light = mix(vec3(1.0, 0.55, 0.14), vec3(0.95, 0.2, 0.03), up) * flame * 0.62;
 		}
 	}
-	COLOR = vec4(light, 1.0);
+	COLOR = vec4(light * strength, 1.0);
 }

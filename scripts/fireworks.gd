@@ -122,6 +122,8 @@ var _screen_rocket := ScreenRocket.new(self)
 var _message := ""
 # The message whose letters were dropped off the screen; meanwhile there is no _message.
 var _hidden_message := ""
+# The new year dropped the text, not the viewer, so it comes back after the program.
+var _dropped_by_midnight := false
 var _view := Vector2(1280, 720)
 var _scale := 1.0
 var _mask := PackedByteArray()
@@ -261,6 +263,7 @@ func use_wave_page() -> void:
 func start(message: String) -> void:
 	_message = message
 	_hidden_message = ""
+	_dropped_by_midnight = false
 	_text.settle()
 	_aurora.begin(clock.call())
 	_snow.begin(clock.call())
@@ -330,20 +333,40 @@ func stop() -> void:
 func toggle_text() -> void:
 	if not running:
 		return
+	_dropped_by_midnight = false
+	_text_fire.clear()
 	if is_text_hidden():
 		_message = _hidden_message
 		_hidden_message = ""
 		_text.appear()
 		_layout()
 	elif not _message.is_empty():
-		_hidden_message = _message
-		_message = ""
-		# A mask that is still on its way would bring the letters back.
-		_mask_request += 1
-		_mask_viewport.size = Vector2i(2, 2)
-		_showpieces.forget_edge()
-		_text_fire.clear()
-		_text.drop_letters()
+		_drop_text()
+
+
+func _drop_text(wait := Callable()) -> void:
+	_hidden_message = _message
+	_message = ""
+	# A mask that is still on its way would bring the letters back.
+	_mask_request += 1
+	_mask_viewport.size = Vector2i(2, 2)
+	_showpieces.forget_edge()
+	_text.drop_letters(wait)
+
+
+## The text was lit for the countdown, and from midnight on every letter that has gone out
+## falls off the screen. If it does not burn, the great burst shakes the letters off.
+func drop_text_at_midnight() -> void:
+	if is_text_hidden() or _message.is_empty():
+		return
+	_drop_text(_text_fire.seconds_until_out.bind(now) if _text_fire.is_burning() else Callable())
+	_dropped_by_midnight = true
+
+
+func _return_text() -> void:
+	var time: float = clock.call()
+	if _dropped_by_midnight and not _midnight.is_active(time) and not _midnight.is_resting(time):
+		toggle_text()
 
 
 func is_text_hidden() -> bool:
@@ -483,6 +506,7 @@ func _process(delta: float) -> void:
 	now += minf(delta, 0.05)
 	if running:
 		_midnight.advance(clock.call())
+		_return_text()
 		_check_minute()
 		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():

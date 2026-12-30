@@ -72,6 +72,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   Ohjelman lopuksi taivas pimenee hetkeksi ennen tavallista ilotulitusta.
 - Kaiuttimen vieressä on nappi, joka pudottaa tekstin kirjaimet satunnaisessa järjestyksessä
   pois näytöstä. Ilotulitus jatkuu ilman tekstiä, ja sama nappi tuo tekstin takaisin.
+  Vuodenvaihteen lähtölaskennassa raketti sytyttää tekstin, ja keskiyöstä alkaen jokainen
+  kirjain putoaa, kun se on sammunut. Teksti palaa ohjelman jälkeen.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
   esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin

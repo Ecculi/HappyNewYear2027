@@ -227,7 +227,8 @@ func _light_text(at: Vector3) -> void:
 	# The letters may have been dropped while the rocket was on its way.
 	if _show._message.is_empty():
 		return
-	_show._text_fire.ignite(_show.now)
+	var counting := _show._midnight.is_counting(_show.clock.call())
+	_show._text_fire.ignite(_show.now, TextFire.COUNTDOWN_RATE if counting else 1.0)
 	_show._flash(at, Fireworks.GOLD, Fireworks.GOLD, 0.8, 0.5)
 	for delay: float in [1.2, 3.0, 5.0, 8.0, 11.0]:
 		_show._later(delay, _glow.bind(Vector3(0.0, 0.0, -150.0), Fireworks.GOLD * 0.6))

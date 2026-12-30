@@ -119,11 +119,11 @@ func _init() -> void:
 	var fired: Array[float] = []
 	for event in midnight._program:
 		event.action = func() -> void: fired.append(event.time)
-	midnight.begin(strike - 11.6)
+	midnight.begin(strike + Midnight.BEGIN)
 	_give_pool(show)
 	for i in int((Midnight.END + 12.0) * 10.0):
 		show.now += 0.1
-		midnight.advance(strike - 11.6 + i * 0.1)
+		midnight.advance(strike + Midnight.BEGIN + i * 0.1)
 	_check("every event once: %d" % fired.size(), fired.size() == midnight._program.size())
 	_check("rockets of the barrage: %d" % midnight._barrage._count, midnight._barrage._count > 500)
 	_check("the barrage speeds up", Barrage.rate(0.0) < Barrage.rate(40.0) and Barrage.rate(40.0) < Barrage.rate(55.0))

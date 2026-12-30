@@ -18,6 +18,10 @@ const LETTER_SECONDS := 2.0
 ## How long a point burns, and how long it glows after that.
 const BURN_SECONDS := 6.5
 const GLOW_SECONDS := 2.5
+## At the turn of the year the fire is faster, so that the first letters have gone out at
+## midnight, and dim during the countdown, so that its figures can be read.
+const COUNTDOWN_RATE := 1.3
+const COUNTDOWN_STRENGTH := 0.4
 
 # Outlines are traced from a mask of at most about this many pixels a side.
 const MAX_MASK := 1400
@@ -31,7 +35,7 @@ const HEAD_SPARKS := 70.0
 const MAX_SPARKS := 320.0
 const LOOSE_SPARKS := 45.0
 
-## Outlines in world units: {points, delay, half, speed}. The fire enters each of them at
+## Outlines in world units: {points, box, delay, half, speed}. The fire enters each of them at
 ## its first point and runs both ways to the opposite side.
 var _outlines: Array[Dictionary] = []
 var _show: Fireworks
@@ -40,6 +44,8 @@ var _request := 0
 var _ready_to_burn := false
 var _started := INF
 var _spread := 0.0
+var _rate := 1.0
+var _strength := 1.0
 
 
 func _init(show: Fireworks) -> void:
@@ -56,8 +62,29 @@ func clear() -> void:
 	visible = false
 
 
-func ignite(now: float) -> void:
+func ignite(now: float, rate := 1.0) -> void:
 	_started = now
+	_rate = rate
+
+
+func is_burning() -> bool:
+	return _started != INF and _ready_to_burn
+
+
+## Seconds until the outlines inside this part of the screen have gone out. What has no
+## outline of its own waits for the last ones.
+func seconds_until_out(rect: Rect2, now: float) -> float:
+	var arrival := -1.0
+	for outline in _outlines:
+		var box := Rect2(outline.box.position * _show._scale + _show._view * 0.5, outline.box.size * _show._scale)
+		# Letters that touch each other share an outline.
+		var middle := rect.get_center()
+		var shared := box.intersects(rect) and box.position.x < middle.x and box.end.x > middle.x
+		if shared or rect.has_point(box.get_center()):
+			arrival = maxf(arrival, outline.delay + outline.half / outline.speed)
+	if arrival < 0.0:
+		arrival = _spread
+	return (arrival + BURN_SECONDS + GLOW_SECONDS * 0.8) / _rate - (now - _started)
 
 
 ## `origin` is where the fire will start, `pixel` the size of a mask pixel on the screen
@@ -167,7 +194,10 @@ func _build(loops: Array[PackedVector2Array], size: Vector2i, pixel: float, orig
 		var turned := loop.slice(nearest)
 		turned.append_array(loop.slice(0, nearest))
 		var distance := turned[0].distance_to(origin)
-		_outlines.append({points = turned, delay = distance, half = turned.size() * 0.5, speed = 0.0})
+		var box := Rect2(turned[0], Vector2.ZERO)
+		for point in turned:
+			box = box.expand(point)
+		_outlines.append({points = turned, box = box, delay = distance, half = turned.size() * 0.5, speed = 0.0})
 		longest = maxf(longest, turned.size() * 0.5)
 		closest = minf(closest, distance)
 		farthest = maxf(farthest, distance)
@@ -231,12 +261,15 @@ func _build(loops: Array[PackedVector2Array], size: Vector2i, pixel: float, orig
 func advance(delta: float, now: float) -> void:
 	if _started == INF or not _ready_to_burn:
 		return
-	var elapsed := now - _started
+	var elapsed := (now - _started) * _rate
 	if elapsed > _spread + BURN_SECONDS + GLOW_SECONDS:
 		clear()
 		return
 	visible = true
 	_material.set_shader_parameter("elapsed", elapsed)
+	var counting := _show._midnight.is_counting(_show.clock.call())
+	_strength = move_toward(_strength, COUNTDOWN_STRENGTH if counting else 1.0, delta * 1.5)
+	_material.set_shader_parameter("strength", _strength)
 	_throw_sparks(delta, elapsed)
 
 

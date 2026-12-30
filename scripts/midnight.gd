@@ -32,6 +32,7 @@ const REPEAT_AT := 35.0
 # The sky calms down this long before them, so that the figures can be read.
 const CALM_SECONDS := 2.5
 const COUNT_FROM := 10
+const LIGHT_TEXT_AT := BEGIN + 0.05
 const HEARTS_AT := 39.5
 const RAINBOWS_AT := 66.5
 const HOUR := 3600.0
@@ -194,6 +195,8 @@ func _repeat_year(t: float) -> void:
 
 
 func _build_program() -> void:
+	# The rocket hits the text as the countdown begins.
+	_at(LIGHT_TEXT_AT, func() -> void: _show._showpieces.launch(Showpieces.Piece.FIRE))
 	for number in range(COUNT_FROM, 0, -1):
 		_at(-number, _count.bind(number))
 	_at(-Fireworks.COMET_SECONDS, _comets)
@@ -202,8 +205,6 @@ func _build_program() -> void:
 	_at(8.0, func() -> void:
 		if not _show.is_aurora_showing():
 			_show.toggle_aurora())
-	# The rocket hits the text when the new year fades from the sky.
-	_at(6.5, func() -> void: _show._showpieces.launch(Showpieces.Piece.FIRE))
 	_at(9.0, _volley.bind(Shells.Type.PALM, 0.0))
 	_at(13.0, _corkscrews)
 	_at(17.0, _volley.bind(Shells.Type.STROBE, 0.3))
@@ -286,6 +287,7 @@ func _count(number: int) -> void:
 
 func _strike_midnight() -> void:
 	_show._burst_giant()
+	_show.drop_text_at_midnight()
 	_gather()
 	_show._next_launch = _show.now + GATHER_SECONDS + YEAR_SECONDS - 1.5
 

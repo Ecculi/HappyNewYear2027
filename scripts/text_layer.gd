@@ -75,9 +75,10 @@ func fit(message: String, area: Vector2) -> void:
 	queue_redraw()
 
 
-## The letters start to fall in a random order. The message itself is gone at once: it
-## must be fitted again to get it back.
-func drop_letters() -> void:
+## The letters start to fall in a random order, or each one after the seconds that `wait`
+## gives for its place on the screen. The message itself is gone at once: it must be
+## fitted again to get it back.
+func drop_letters(wait := Callable()) -> void:
 	_falling = _split()
 	_falling.shuffle()
 	_fall_time = 0.0
@@ -85,6 +86,15 @@ func drop_letters() -> void:
 	var pause := minf(DROP_PAUSE, DROP_SECONDS / maxi(_falling.size(), 1))
 	for i in _falling.size():
 		_falling[i].time = SWAY_SECONDS + (i + randf_range(0.0, 0.8)) * pause
+	if wait.is_valid():
+		for letter in _falling:
+			letter.time = wait.call(letter.rect)
+		_falling.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.time < b.time)
+		# Those that are late already do not fall all at once.
+		var earliest := SWAY_SECONDS
+		for letter in _falling:
+			letter.time = maxf(letter.time, earliest)
+			earliest = letter.time + pause * 0.4
 	lines.clear()
 	logo_rect = Rect2()
 	queue_redraw()
