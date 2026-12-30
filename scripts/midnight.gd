@@ -32,6 +32,8 @@ const REPEAT_AT := 35.0
 # The sky calms down this long before them, so that the figures can be read.
 const CALM_SECONDS := 2.5
 const COUNT_FROM := 10
+const HEARTS_AT := 39.5
+const RAINBOWS_AT := 66.5
 const HOUR := 3600.0
 # How long the sky calms down after the finale.
 const AFTERGLOW := 600.0
@@ -53,6 +55,8 @@ var _strike := INF
 var _year := 0
 var _previewing := false
 var _barrage: Barrage
+var _rainbow_waves: RainbowWaves
+var _hearts: HeartsAndSmiles
 var _last := -INF
 # The sky has been calmed for the year rockets that come next.
 var _calmed := false
@@ -63,6 +67,8 @@ var _program: Array[Dictionary] = []
 func _init(show: Fireworks) -> void:
 	_show = show
 	_barrage = Barrage.new(show)
+	_rainbow_waves = RainbowWaves.new(show, _barrage)
+	_hearts = HeartsAndSmiles.new(show, _barrage)
 	_build_program()
 
 
@@ -205,15 +211,16 @@ func _build_program() -> void:
 		_show._salvo.launch()
 		_show._next_launch = _show.now + Salvo.SECONDS)
 	_at(35.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
-	_at(39.0, _corkscrews)
-	_at(43.5, _volley.bind(Shells.Type.COLOR_CHANGE, 0.3))
+	_at(HEARTS_AT, func() -> void:
+		_hearts.launch()
+		_show._next_launch = _show.now + HeartsAndSmiles.SECONDS)
 	_at(49.0, _volley.bind(Shells.Type.SATURN, 0.0))
 	_at(53.0, _corkscrews)
 	_at(57.0, _volley.bind(Shells.Type.SHELL_OF_SHELLS, 0.3))
 	_at(62.0, _volley.bind(Shells.Type.FISH, 0.0))
-	_at(66.5, _corkscrews)
-	_at(70.5, _volley.bind(Shells.Type.PALM, 0.25))
-	_at(75.0, _volley.bind(Shells.Type.STROBE, 0.0))
+	_at(RAINBOWS_AT, func() -> void:
+		_rainbow_waves.launch()
+		_show._next_launch = _show.now + RainbowWaves.SECONDS)
 	_at(79.0, _volley.bind(Shells.Type.COLOR_CHANGE, 0.2))
 	_at(83.0, _corkscrews)
 	_at(86.5, _volley.bind(Shells.Type.KAMURO, 0.35))

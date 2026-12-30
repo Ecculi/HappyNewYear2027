@@ -653,6 +653,20 @@ func preview_midnight() -> void:
 		_midnight.preview(clock.call())
 
 
+## For testing: the hearts and smiles in the program, right now.
+func preview_hearts() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.HEARTS_AT - 0.5)
+
+
+## For testing: the waves of rainbow shells in the program, right now.
+func preview_rainbow_waves() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.RAINBOWS_AT - 0.5)
+
+
 ## For testing: the barrage that ends the program of the new year, right now.
 func preview_barrage() -> void:
 	if running:
@@ -1150,15 +1164,19 @@ func _burst_charged(at: Vector3, charge: float) -> void:
 
 ## Every star has the same drag, so a flat heart of start velocities keeps its
 ## shape as it grows and falls.
-func _burst_heart(at: Vector3) -> void:
+## The colour and the size are drawn when they are not given; `power` is how strongly it
+## lights the sky and sounds.
+func _burst_heart(at: Vector3, color := Color.TRANSPARENT, size := 0.0, power := 1.0) -> void:
 	var outline := Curve2D.new()
 	for i in 121:
 		var a := TAU * i / 120.0
 		outline.add_point(Vector2(
 				16.0 * pow(sin(a), 3.0),
 				-(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) - 2.5) / 16.0)
-	var color: Color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
-	var size := randf_range(0.5, 1.25)
+	if color == Color.TRANSPARENT:
+		color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
+	if size == 0.0:
+		size = randf_range(0.5, 1.25)
 	var speed := 330.0 * size * DRAG[Kind.PEONY]
 	# Mostly upright; now and then clearly tilted and turned sideways.
 	var pose := Basis(Vector3.BACK, randf_range(-0.2, 0.2))
@@ -1171,16 +1189,18 @@ func _burst_heart(at: Vector3) -> void:
 			var point := outline.sample_baked(outline.get_baked_length() * i / count)
 			var v := pose * Vector3(point.x, point.y, 0.0) * speed * ring.x * randf_range(0.985, 1.015)
 			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
-	_flash(at, color, color, 1.2)
-	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+	_flash(at, color, color, 1.2, power)
+	shell_burst.emit(power, 1.0 - at.z / 600.0)
 
 
 ## A smiling face: a round outline, two eyes and a smile. Like the heart, all stars
-## share one drag, so the face keeps its shape as it grows and sinks.
-func _burst_smile(at: Vector3) -> void:
-	var face: Color = [Color(1.0, 0.85, 0.2), Color(1.0, 0.7, 0.15), Color(0.4, 0.9, 1.0)].pick_random()
+## share one drag, so the face keeps its shape as it grows and sinks. See _burst_heart.
+func _burst_smile(at: Vector3, face := Color.TRANSPARENT, size := 0.0, power := 1.0) -> void:
+	if face == Color.TRANSPARENT:
+		face = [Color(1.0, 0.85, 0.2), Color(1.0, 0.7, 0.15), Color(0.4, 0.9, 1.0)].pick_random()
+	if size == 0.0:
+		size = randf_range(0.6, 1.2)
 	var features := face.lerp(Color.WHITE, 0.45)
-	var size := randf_range(0.6, 1.2)
 	var speed := 330.0 * size * DRAG[Kind.PEONY]
 	var fill := lerpf(0.55, 1.0, minf(size, 1.0))
 	# Upright, at most a little tilted or turned: a face on its side is hard to read.
@@ -1208,8 +1228,8 @@ func _burst_smile(at: Vector3) -> void:
 	for i in points.size():
 		var v := pose * Vector3(points[i].x, points[i].y, 0.0) * speed * randf_range(0.985, 1.015)
 		_star(Kind.PEONY, at, v, 2.8, colors[i], lerpf(1.0, 1.5, minf(size, 1.0)))
-	_flash(at, face, face, 1.2)
-	shell_burst.emit(1.0, 1.0 - at.z / 600.0)
+	_flash(at, face, face, 1.2, power)
+	shell_burst.emit(power, 1.0 - at.z / 600.0)
 
 
 ## A spinning shell. The canister turns fast and throws sparks out of its nozzles for

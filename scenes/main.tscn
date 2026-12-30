@@ -282,6 +282,26 @@ focus_mode = 0
 text = "Simuloi vuotta 2027"
 flat = true
 
+[node name="Hearts" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä sydämet ja hymyt"
+flat = true
+
+[node name="RainbowWaves" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä sateenkaariaallot"
+flat = true
+
 [node name="Barrage" type="Button" parent="UI/Bar"]
 unique_name_in_owner = true
 visible = false

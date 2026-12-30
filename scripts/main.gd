@@ -104,6 +104,10 @@ func _ready() -> void:
 	_midnight.pressed.connect(_fireworks.preview_midnight)
 	%NewYear.visible = _debug
 	%NewYear.pressed.connect(_fireworks.toggle_new_year)
+	%Hearts.visible = _debug
+	%Hearts.pressed.connect(_fireworks.preview_hearts)
+	%RainbowWaves.visible = _debug
+	%RainbowWaves.pressed.connect(_fireworks.preview_rainbow_waves)
 	%Barrage.visible = _debug
 	%Barrage.pressed.connect(_fireworks.preview_barrage)
 	%Rainbows.visible = _debug
