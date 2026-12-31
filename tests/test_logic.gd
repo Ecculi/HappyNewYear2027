@@ -194,13 +194,13 @@ func _init() -> void:
 	_check("the charge has a limit", main._charge_after(60.0) == 1.0)
 
 	# Every kind of star needs its flight parameters, on both sides.
-	# The arrow points to the right, and the whole flight stays behind the text.
-	var arrow := PiercedHeart.arrow_points(100.0)
-	var arrow_tip := Vector3.ZERO
+	# The arrowhead points to the right, and the whole flight stays behind the text.
+	var arrow := PiercedHeart.head_points(100.0)
+	var arrow_tip := Vector2.ZERO
 	for spark in arrow:
 		if spark.x > arrow_tip.x:
 			arrow_tip = spark
-	_check("arrow of %d sparks" % arrow.size(), is_equal_approx(arrow_tip.x, 50.0) and arrow_tip.y == 0.0
+	_check("arrowhead of %d stars" % arrow.size(), is_equal_approx(arrow_tip.x, 60.0) and arrow_tip.y == 0.0
 			and PiercedHeart.DEPTH + PiercedHeart.NEARER < 0.0)
 	var kinds := Fireworks.Kind.size()
 	_check("star kinds", Fireworks.DRAG.size() == kinds and Fireworks.GRAVITY.size() == kinds and Fireworks.TRAIL.size() == kinds)

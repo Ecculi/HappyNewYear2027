@@ -274,7 +274,7 @@ func _shoot(lean: float, color: Color, audible: bool) -> void:
 # --- Figures -----------------------------------------------------------------------
 
 ## A butterfly or a snowflake, in turns. Like the heart, all stars share one drag, so
-## the figure keeps its shape as it grows and sinks.
+## the figure keeps its shape as it grows, but it frays as it sinks.
 func _burst_figure(at: Vector3) -> void:
 	_butterfly = not _butterfly
 	var size := randf_range(0.95, 1.2)
@@ -297,10 +297,10 @@ func _burst_butterfly(at: Vector3, wing: Color, size: float, power: float, spots
 
 
 func _open_figure(at: Vector3, stars: Array[Dictionary], pose: Basis, size: float, light: Color, power: float) -> void:
-	var speed := 340.0 * size * Fireworks.DRAG[Fireworks.Kind.PEONY]
+	var speed := 340.0 * size * Fireworks.DRAG[Fireworks.Kind.FIGURE]
 	for star in stars:
 		var v := pose * Vector3(star.at.x, star.at.y, 0.0) * speed * randf_range(0.99, 1.01)
-		_show._star(Fireworks.Kind.PEONY, at, v, 3.0, star.color.lerp(Color.WHITE, 0.15), lerpf(0.9, 1.4, minf(size, 1.0)))
+		_show._figure_star(at, v, 3.4, star.color.lerp(Color.WHITE, 0.15), lerpf(0.9, 1.4, minf(size, 1.0)))
 	_show._flash(at, light, light, 1.2, power)
 	_show.shell_burst.emit(power, 1.0 - at.z / 600.0)
 

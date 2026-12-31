@@ -11,7 +11,7 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 28;
+const int KINDS = 27;
 const int LIGHTS = 12;
 const int CRACKLE = 3;
 const int FLASH = 7;
@@ -103,8 +103,8 @@ void vertex() {
 	float k = kind_drag[kind];
 	float g = kind_gravity[kind];
 	if (kind == FIGURE) {
-		// Lighter and heavier sparks sink at different speeds. They never hit the text,
-		// so the CPU need not know.
+		// Lighter and heavier sparks sink at different speeds. Must match LIGHT_STAR and
+		// HEAVY_STAR in scripts/fireworks.gd.
 		g *= mix(0.65, 1.35, seed);
 	}
 	float trail = kind_trail[kind];

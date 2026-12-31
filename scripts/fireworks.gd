@@ -19,14 +19,14 @@ signal giant_burst
 signal candle_popped
 signal screen_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE, ARROW }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6, 0.25]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0, 0.0]
-const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45, 0.02]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0]
+const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
 
 const CAMERA_DISTANCE := 1400.0
 # A star that has come this much closer to the viewer than its burst looks e times brighter.
@@ -79,6 +79,12 @@ const MAX_CARRY := 1100.0
 # How many of the rockets leave a trail of smoke, and how many puffs it has.
 const SMOKE_SHARE := 0.4
 const SMOKE_PER_SECOND := 48.0
+# The stars of a figure weigh different amounts, so they sink at different speeds and the
+# figure frays. Parts of the gravity; must match shaders/stars.gdshader.
+const LIGHT_STAR := 0.65
+const HEAVY_STAR := 1.35
+# How much the stars of a figure stray, in units per second.
+const STRAY := 11.0
 const GOLD := Color(1.0, 0.62, 0.22)
 # Sparks that a rocket gathers per second while it is being charged.
 const CHARGE_SPARKS := 70.0
@@ -148,6 +154,8 @@ var _v0 := PackedVector3Array()
 var _birth := PackedFloat64Array()
 var _end := PackedFloat32Array()
 var _kind := PackedInt32Array()
+# A random number of each star, the same as in the shader.
+var _seed := PackedFloat32Array()
 var _color := PackedColorArray()
 
 var _rockets: Array[Dictionary] = []
@@ -184,7 +192,7 @@ var _carry := Vector3.ZERO
 
 
 func _init() -> void:
-	for flights in [_p0, _v0, _birth, _end, _kind, _color]:
+	for flights in [_p0, _v0, _birth, _end, _kind, _seed, _color]:
 		flights.resize(_pools.size)
 	_birth.fill(-1000.0)
 
@@ -1259,7 +1267,7 @@ func _burst_heart(at: Vector3, color := Color.TRANSPARENT, size := 0.0, power :=
 		color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
 	if size == 0.0:
 		size = randf_range(0.5, 1.25)
-	var speed := 330.0 * size * DRAG[Kind.PEONY]
+	var speed := 330.0 * size * DRAG[Kind.FIGURE]
 	# Mostly upright; now and then clearly tilted and turned sideways.
 	var pose := Basis(Vector3.BACK, randf_range(-0.2, 0.2))
 	if randf() < 0.6:
@@ -1270,7 +1278,7 @@ func _burst_heart(at: Vector3, color := Color.TRANSPARENT, size := 0.0, power :=
 			# Sampling by length spaces the stars evenly along the outline.
 			var point := outline.sample_baked(outline.get_baked_length() * i / count)
 			var v := pose * Vector3(point.x, point.y, 0.0) * speed * ring.x * randf_range(0.985, 1.015)
-			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
+			_figure_star(at, v, 3.3, color, lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, color, color, 1.2, power)
 	shell_burst.emit(power, 1.0 - at.z / 600.0)
 
@@ -1287,14 +1295,14 @@ static func heart_outline() -> Curve2D:
 
 
 ## A smiling face: a round outline, two eyes and a smile. Like the heart, all stars
-## share one drag, so the face keeps its shape as it grows and sinks. See _burst_heart.
+## share one drag, so the face keeps its shape as it grows. See _burst_heart.
 func _burst_smile(at: Vector3, face := Color.TRANSPARENT, size := 0.0, power := 1.0) -> void:
 	if face == Color.TRANSPARENT:
 		face = [Color(1.0, 0.85, 0.2), Color(1.0, 0.7, 0.15), Color(0.4, 0.9, 1.0)].pick_random()
 	if size == 0.0:
 		size = randf_range(0.6, 1.2)
 	var features := face.lerp(Color.WHITE, 0.45)
-	var speed := 330.0 * size * DRAG[Kind.PEONY]
+	var speed := 330.0 * size * DRAG[Kind.FIGURE]
 	var fill := lerpf(0.55, 1.0, minf(size, 1.0))
 	# Upright, at most a little tilted or turned: a face on its side is hard to read.
 	var pose := Basis(Vector3.UP, randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, randf_range(-0.25, 0.25))
@@ -1320,7 +1328,7 @@ func _burst_smile(at: Vector3, face := Color.TRANSPARENT, size := 0.0, power := 
 			colors.append(features)
 	for i in points.size():
 		var v := pose * Vector3(points[i].x, points[i].y, 0.0) * speed * randf_range(0.985, 1.015)
-		_star(Kind.PEONY, at, v, 2.8, colors[i], lerpf(1.0, 1.5, minf(size, 1.0)))
+		_figure_star(at, v, 3.3, colors[i], lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, face, face, 1.2, power)
 	shell_burst.emit(power, 1.0 - at.z / 600.0)
 
@@ -1424,6 +1432,21 @@ func _star(kind: Kind, at: Vector3, v: Vector3, life: float, color: Color, size 
 	return index
 
 
+## A star of a heart, a face or another figure. It opens in its place, but then it falls in
+## its own way.
+func _figure_star(at: Vector3, v: Vector3, life: float, color: Color, size := 1.0) -> int:
+	var index := _star(Kind.FIGURE, at, v + _random_direction() * STRAY * randf(), life, color, size)
+	even_out(index)
+	return index
+
+
+## Brings the weight of a figure star closer to the others, so that the figure can be read
+## for longer before it frays.
+func even_out(index: int) -> void:
+	_seed[index] = randf_range(0.24, 0.76)
+	_pools.set_custom(index, Color(_p0[index].z, _v0[index].z, _end[index], Kind.FIGURE + _seed[index]))
+
+
 # --- Collisions ----------------------------------------------------------------
 
 func _update_impacts() -> void:
@@ -1445,6 +1468,8 @@ func _update_impacts() -> void:
 func _shatter(index: int, age: float) -> bool:
 	var k := DRAG[_kind[index]]
 	var g := GRAVITY[_kind[index]]
+	if _kind[index] == Kind.FIGURE:
+		g *= lerpf(LIGHT_STAR, HEAVY_STAR, _seed[index])
 	var at := Ballistics.position(_p0[index], _v0[index], k, g, age)
 	if not _is_letter(Vector2(at.x, at.y)):
 		if _is_above_text(at) and randf() < CATCH_SHARE:
@@ -1603,7 +1628,8 @@ func _spawn(kind: Kind, p: Vector3, v: Vector3, birth: float, life: float, color
 	_kind[index] = kind
 	_color[index] = color
 	_write_motion(index)
-	_pools.set_custom(index, Color(p.z, v.z, life, kind + randf() * 0.9 + 0.05))
+	_seed[index] = randf() * 0.9 + 0.05
+	_pools.set_custom(index, Color(p.z, v.z, life, kind + _seed[index]))
 	_pools.set_color(index, Color(color.r, color.g, color.b, size))
 	return index
 
