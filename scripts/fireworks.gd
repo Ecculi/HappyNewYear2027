@@ -42,9 +42,13 @@ const MAX_ROCKETS := 12
 const FAR_Z := -1000.0
 # How many of the ordinary rockets get an extra one far behind them.
 const FAR_EXTRA_SHARE := 0.25
-# The sky falls silent at this second of every minute, until the minute strikes.
+# How many of the ordinary rockets fly near the upper edge of the screen.
+const HIGH_SHARE := 0.25
+# The sky falls silent at this second of the last minute of an hour, until the hour strikes.
+# In the other minutes only the pieces that need a pause of their own end by then.
 const QUIET_FROM_SECOND := 48.0
-const PAUSE_AFTER_FINALE := 6.0
+# The big shell of the minute has faded after this many seconds.
+const FINALE_SECONDS := 6.0
 const PAUSE_AFTER_HOUR := 12.0
 # The big rocket takes off this many seconds before the minute strikes.
 const COMET_SECONDS := 3.5
@@ -440,10 +444,12 @@ func launch_along(screen_from: Vector2, screen_to: Vector2, seconds: float, char
 	_rockets[-1].prey = _fortunes.under(screen_to)
 
 
-## Whether the sky is open for clicks: not before the first rocket nor in the quiet
-## moment before the minute.
+## Whether the sky is open for clicks: not before the first rocket nor during the
+## countdown to the new year or the dark moment after its program. The big rockets of
+## the minute and the hour do not close it.
 func is_open() -> bool:
-	return running and now >= _opening and not _is_quiet()
+	var time: float = clock.call()
+	return running and now >= _opening and not _midnight.is_counting(time) and not _midnight.is_resting(time)
 
 
 ## Called on every frame while a rocket is being charged: sparks rush to the pointer
@@ -528,7 +534,10 @@ func _process(delta: float) -> void:
 		_update_volleys()
 	if running and now >= _next_launch and _rockets.size() < MAX_ROCKETS and not _is_quiet():
 		var pace := _midnight.pace(clock.call())
-		if _launch_count >= _next_heart:
+		if _is_finale_near():
+			# Only ordinary rockets around the big one, which would hide the figures.
+			_next_launch = now + _launch_ordinary()
+		elif _launch_count >= _next_heart:
 			_next_heart = _launch_count + randi_range(9, 14)
 			_launch(_pick_heart_target(), Shape.HEART)
 			# Leave the sky to the heart for a moment.
@@ -554,10 +563,7 @@ func _process(delta: float) -> void:
 			if pause == 0.0:
 				pause = _showpieces.launch_due(_launch_count, seconds_left)
 			if pause == 0.0:
-				_launch(_pick_target())
-				if _launch_count > 1 and randf() < FAR_EXTRA_SHARE:
-					_next_far = now + randf_range(0.2, 0.9)
-				pause = 0.35 if randf() < 0.18 else randf_range(1.1, 2.3)
+				pause = _launch_ordinary()
 			_next_launch = now + pause
 		# Whatever opened the show, it has begun.
 		_launch_count = maxi(_launch_count, 1)
@@ -599,7 +605,19 @@ func _is_quiet() -> bool:
 	if _midnight.is_active(clock.call()):
 		return _midnight.is_counting(clock.call())
 	# A show that starts in the quiet part still gets its opening rocket.
-	return _launch_count > 0 and fposmod(clock.call(), 60.0) >= QUIET_FROM_SECOND
+	return _launch_count > 0 and fposmod(clock.call(), 60.0) >= QUIET_FROM_SECOND and _is_last_minute_of_hour()
+
+
+func _is_last_minute_of_hour() -> bool:
+	return _is_full_hour((_current_minute() + 1) * 60.0)
+
+
+## Whether the big rocket of the minute is in the sky, or its stars are.
+func _is_finale_near() -> bool:
+	if _launch_count == 0 or _midnight.is_active(clock.call()):
+		return false
+	var second := fposmod(clock.call(), 60.0)
+	return second >= 60.0 - COMET_SECONDS or second < FINALE_SECONDS
 
 
 func _check_minute() -> void:
@@ -624,17 +642,18 @@ func _check_minute() -> void:
 		if _is_full_hour(clock.call()):
 			_burst_hour()
 		else:
+			# The ordinary rockets go on around it.
 			_burst_finale()
-			_next_launch = now + PAUSE_AFTER_FINALE
 			# In some countries the year changes at half past or a quarter to.
 			var place := WorldYear.place_at(clock.call(), time_zone)
 			if place:
 				_world.celebrate(place)
 				_next_launch = now + PAUSE_AFTER_HOUR
 		if Salvo.is_due(clock.call() + time_zone):
-			# After the show of the minute has faded, before the ordinary rockets.
-			_later(_next_launch - now, _salvo.launch)
-			_next_launch += Salvo.SECONDS
+			# After the show of the minute has faded.
+			_later(maxf(_next_launch - now, FINALE_SECONDS), func() -> void:
+				_salvo.launch()
+				_next_launch = now + Salvo.SECONDS)
 
 
 func _is_full_hour(time: float) -> bool:
@@ -980,6 +999,14 @@ func _burst_clock() -> void:
 
 # --- Launching -----------------------------------------------------------------
 
+## Returns the pause after it.
+func _launch_ordinary() -> float:
+	_launch(_pick_target())
+	if _launch_count > 1 and randf() < FAR_EXTRA_SHARE:
+		_next_far = now + randf_range(0.2, 0.9)
+	return 0.35 if randf() < 0.18 else randf_range(1.1, 2.3)
+
+
 func _pick_target() -> Vector3:
 	var half := _view / _scale * 0.5
 	# Without a text the shells spread over the area it could have filled.
@@ -988,6 +1015,8 @@ func _pick_target() -> Vector3:
 	# The first shell opens in the middle.
 	if _launch_count == 1:
 		return Vector3(0.0, -40.0, -300.0)
+	if randf() < HIGH_SHARE:
+		return _pick_high_target()
 	if randf() < 0.3:
 		return _pick_far_target()
 	if _launch_count % 2 == 0:
@@ -999,6 +1028,16 @@ func _pick_target() -> Vector3:
 			randf_range(-half.x, half.x) * 0.85,
 			randf_range(-half.y * 0.75, half.y * 0.2),
 			randf_range(-480.0, -200.0))
+
+
+## High up: picked in screen space, so that the depth does not bring it down.
+func _pick_high_target() -> Vector3:
+	var half := _view / _scale * 0.5
+	var z := randf_range(-700.0, -200.0)
+	return Vector3(
+			randf_range(-half.x, half.x) * 0.85 / _perspective(z),
+			randf_range(-half.y * 0.88, -half.y * 0.66) / _perspective(z),
+			z)
 
 
 ## Far away: picked in screen space, because the view is wider out there.

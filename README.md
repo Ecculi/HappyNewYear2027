@@ -41,10 +41,10 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   ja kirkkaampia kuin pallon takapuolen, ja räjähdyksen valo paljastaa sen keskelle jäävän savun.
 - Osasta raketeista jää savuvana, joka erottuu räjähdysten valossa ja hajoaa tuuleen.
 - Osassa raketeista valopallot palavat pitkään ja valuvat hitaasti alas.
-- Tasaminuutin lähestyessä taivas hiljenee, ja kellon sekuntien osuessa nollaan
-  suuri kultavanainen raketti räjähtää. Räjähdyksen pallot vaihtavat hetken päästä väriä,
+- Kellon sekuntien osuessa nollaan suuri kultavanainen raketti räjähtää muiden
+  rakettien keskellä. Räjähdyksen pallot vaihtavat hetken päästä väriä,
   joka kerta eri väriin.
-- Tasatunnein kolme rakettia kohtaa keskellä, ja jättiräjähdys päättyy tuntia näyttävään
+- Tasatunnin lähestyessä taivas hiljenee, sitten kolme rakettia kohtaa keskellä, ja jättiräjähdys päättyy tuntia näyttävään
   kellotauluun.
 - Vuodenvaihteessa on oma ohjelma katsojan paikallisen kellon mukaan. Viimeisen tunnin
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä

@@ -87,6 +87,25 @@ func _init() -> void:
 	show.time_zone = 7200.0
 	_check("full hour", show._is_full_hour(7199.99) and show._is_full_hour(7200.02))
 	_check("not a full hour", not show._is_full_hour(7260.0) and not show._is_full_hour(7140.0))
+	# The other rockets pause for the hour but not for an ordinary minute.
+	show._launch_count = 10
+	show.clock = func() -> float: return 7260.0 - 5.0
+	_check("no silence before a minute", not show._is_quiet())
+	show.clock = func() -> float: return 7200.0 - 5.0
+	_check("silence before the hour", show._is_quiet())
+	show.running = true
+	_check("the viewer can launch before the hour", show.is_open())
+	show.running = false
+	show.clock = Time.get_unix_time_from_system
+	show._launch_count = 0
+	var highest := 0.0
+	for i in 200:
+		var high := show._pick_high_target()
+		var up := -high.y * show._perspective(high.z) / (show._view.y / show._scale * 0.5)
+		highest = maxf(highest, up)
+		if up < 0.6 or up > 0.9:
+			highest = INF
+	_check("high rockets near the upper edge", highest > 0.8 and highest < 0.9)
 	# The turn of the year follows the local clock and is counted down once.
 	var midnight := show._midnight
 	var strike := Midnight.start_of(2027) - show.time_zone
