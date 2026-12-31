@@ -204,6 +204,23 @@ def knock(seconds=0.9):
     return out
 
 
+def roar(seconds=2.2):
+    """The dragon breathes fire: a growl under a flame that rushes and flutters."""
+    out, a, b, low, phase = [], 0.0, 0.0, 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / RATE
+        noise = random.uniform(-1, 1)
+        a += 0.16 * (noise - a)
+        b += 0.015 * (a - b)
+        low += 0.02 * (noise - low)
+        envelope = min(t / 0.18, 1.0) * min((seconds - t) / 0.9, 1.0) ** 1.4
+        flutter = 0.75 + 0.25 * math.sin(2 * math.pi * 13 * t + 3 * math.sin(7 * t))
+        phase += 2 * math.pi * (62 + 16 * math.sin(math.pi * t / seconds) + 40 * low) / RATE
+        growl = math.tanh(2.5 * math.sin(phase) + 1.2 * math.sin(2.02 * phase)) * (0.6 + 0.4 * math.sin(2 * math.pi * 27 * t))
+        out.append(((a - b) * 1.5 * flutter + 2.2 * low + 0.22 * growl * math.exp(-t * 0.9)) * envelope)
+    return out
+
+
 def clicks(seconds, count, decay, spread):
     out = [0.0] * int(RATE * seconds)
     for _ in range(count):
@@ -379,3 +396,5 @@ save("boost/whistle2.wav", rise(1.7, 4500, 2500, 0.3, 0.2, 0.4, screamer(2900, 2
 save("boost/streak.wav", rise(0.75, 5000, 900, 0.3, 0.6, 0.25))
 save("boost/spiral.wav", rise(2.4, 4000, 1800, 0.4, 0.3, 0.4, screamer(3300, 2700, 0.4, 14.0), 0.6))
 save("boost/crackle.wav", crackles(1.3, 75))
+
+save("roar.wav", roar())

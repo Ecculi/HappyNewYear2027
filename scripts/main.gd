@@ -79,6 +79,7 @@ func _ready() -> void:
 	_fireworks.rocket_fizzled.connect(_sounds.fizzle)
 	_fireworks.candle_popped.connect(_sounds.candle)
 	_fireworks.screen_struck.connect(_sounds.knock)
+	_fireworks.dragon_roared.connect(_sounds.roar)
 	if ShareLink.is_wave_page():
 		_fireworks.use_wave_page()
 		# The engine replaces the title of the page when it starts.
@@ -129,7 +130,7 @@ func _ready() -> void:
 	_smile.visible = _debug
 	_smile.pressed.connect(_fireworks.preview_smile)
 	# In the order of Showpieces.Piece.
-	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud, %Fire, %Flares, %Candles, %Screen]
+	var pieces: Array[Button] = [%Waterfall, %Battery, %Figure, %Wheel, %Dud, %Fire, %Flares, %Candles, %Screen, %Dragon]
 	for i in pieces.size():
 		pieces[i].visible = _debug
 		pieces[i].pressed.connect(_fireworks.preview_showpiece.bind(i))

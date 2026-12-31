@@ -2,10 +2,10 @@ class_name Showpieces
 extends RefCounted
 ## Rare rockets that get the sky to themselves for a moment: a waterfall of sparks
 ## from the letters, a battery on the ground, figures, a spinning sun, a dud, a rocket
-## that sets the text on fire, flares on parachutes, Roman candles and a rocket that
-## knocks against the screen.
+## that sets the text on fire, flares on parachutes, Roman candles, a rocket that
+## knocks against the screen and a dragon.
 
-enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD, FIRE, FLARES, CANDLES, SCREEN }
+enum Piece { WATERFALL, BATTERY, FIGURE, WHEEL, DUD, FIRE, FLARES, CANDLES, SCREEN, DRAGON }
 
 ## `first` and `every` are counted in ordinary rockets, `pause` is the time until the
 ## next one, and `room` the time that must be left before the sky falls silent.
@@ -20,6 +20,7 @@ const PLAN: Array[Dictionary] = [
 	{first = Vector2i(22, 28), every = Vector2i(24, 32), pause = 8.0, room = 14.0},
 	{first = Vector2i(3, 8), every = Vector2i(20, 28), pause = 6.5, room = 9.0},
 	{first = Vector2i(12, 24), every = Vector2i(28, 36), pause = 6.0, room = 5.0},
+	{first = Vector2i(20, 50), every = Vector2i(70, 100), pause = 10.5, room = 12.0},
 ]
 const SILVER := Color(0.86, 0.92, 1.0)
 
@@ -115,6 +116,8 @@ func launch(piece: Piece) -> float:
 			_launch_fire()
 		Piece.SCREEN:
 			_show._screen_rocket.launch()
+		Piece.DRAGON:
+			_show._dragon.launch()
 	return PLAN[piece].pause
 
 

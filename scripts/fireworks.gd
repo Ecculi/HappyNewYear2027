@@ -18,15 +18,16 @@ signal rocket_fizzled
 signal giant_burst
 signal candle_popped
 signal screen_struck
+signal dragon_roared
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE, FLAME }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0]
-const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6, 1.7]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0, -90.0]
+const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45, 0.01]
 
 const CAMERA_DISTANCE := 1400.0
 # A star that has come this much closer to the viewer than its burst looks e times brighter.
@@ -136,6 +137,7 @@ var _gifts := Gifts.new(self)
 var _fortunes := Fortunes.new(self)
 var _year_rockets := YearRockets.new(self)
 var _screen_rocket := ScreenRocket.new(self)
+var _dragon := Dragon.new(self)
 
 var _message := ""
 # The message whose letters were dropped off the screen; meanwhile there is no _message.
@@ -238,6 +240,7 @@ func _ready() -> void:
 	# Order matters: the text covers what is behind it, not what is in front.
 	add_child(_sky)
 	_add_star_layer(_back_material, StarPools.Place.BEHIND)
+	add_child(_dragon.back)
 	add_child(santa)
 	add_child(_gifts)
 	add_child(_snow)
@@ -252,6 +255,7 @@ func _ready() -> void:
 	add_child(_fortunes)
 	_fortunes.material = santa.light_material()
 	_add_star_layer(_front_material, StarPools.Place.FRONT)
+	add_child(_dragon)
 	add_child(_screen_rocket)
 	add_child(_snow.front)
 	add_child(_screen_rocket.glass)
@@ -287,6 +291,7 @@ func start(message: String) -> void:
 	_gifts.clear()
 	_fortunes.clear()
 	_screen_rocket.clear()
+	_dragon.clear()
 	_impacts.clear()
 	_crackles.clear()
 	_lights.clear()
@@ -324,6 +329,7 @@ func _warm_up() -> void:
 	_snow.warm_up()
 	_snow_cover.warm_up()
 	_aurora.warm_up()
+	_dragon.warm_up()
 	santa.warm_up()
 
 
@@ -353,6 +359,7 @@ func stop() -> void:
 	_gifts.clear()
 	_fortunes.clear()
 	_screen_rocket.clear()
+	_dragon.clear()
 	santa.stop()
 	# The letters of the show are not needed at the prompt.
 	_clear_text_caches()
@@ -584,6 +591,7 @@ func _process(delta: float) -> void:
 	_gifts.advance()
 	_fortunes.advance()
 	_screen_rocket.advance(minf(delta, 0.05))
+	_dragon.advance(minf(delta, 0.05))
 	_update_impacts()
 	_update_crackles()
 	_update_color_changes()

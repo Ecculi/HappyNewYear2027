@@ -22,6 +22,7 @@ const FIRE := preload("res://audio/fire.wav")
 const FIZZLE := preload("res://audio/fizzle.wav")
 const POP := preload("res://audio/pop.wav")
 const KNOCK := preload("res://audio/knock.wav")
+const ROAR := preload("res://audio/roar.wav")
 
 enum Level { NORMAL, BOOST, MUTED }
 
@@ -151,6 +152,11 @@ func candle() -> void:
 ## A rocket knocks against the glass of the screen.
 func knock() -> void:
 	_play(KNOCK, -7.0, randf_range(0.94, 1.06))
+
+
+## The dragon breathes fire.
+func roar() -> void:
+	_play(ROAR, -11.0, 1.0)
 
 
 func crackle() -> void:

@@ -29,6 +29,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   jättimäisenä.
 - Harvoin raketti lentää suoraan katsojaa kohti, kolahtaa näytön lasiin ja kimpoaa pyörien
   takaisin taivaalle, missä se räjähtää lähellä katsojaa isoiksi tulipalloiksi. Lasiin jää hetkeksi nokea ja säröjä.
+- Harvoin taivaalle nousee kipinöistä tehty lohikäärme, joka kiertää tekstin: ensin kirjainten takaa,
+  sitten edestä. Lopuksi se syöksee tulta ja räjähtää, ja vartalo palaa loppuun niskasta häntään.
 - Välillä taivaan poikki lentää kierteellä sivuttain raketteja, joista tihkuu kimaltavia
   tulipalloja: yksin, ristiin, kaksoiskierteenä tai kolmen parvena.
 - Noin puolet raketeista on erikoispommeja oikeiden mallien mukaan: palmu, kamuro,
@@ -102,7 +104,7 @@ tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukais
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
 ohjelman, sen sydämet, hymynaamat ja perhoset, nuolen lävistämän sydämen, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
-roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
+roomalaiset kynttilät, ruutuun osuvan raketin, lohikäärmeen, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 **Simuloi vuotta 2027** aloittaa esityksen alusta niin kuin vuosi olisi jo vaihtunut ja
 ohjelma ohi: kello siirtyy kokonaisia päiviä eteenpäin, joten kellonaika pysyy samana.
 Sama nappi palauttaa nykyhetkeen.
@@ -144,6 +146,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/year_rockets.gd` | Neljä rakettia, jotka kirjoittavat uuden vuosiluvun |
 | `scripts/world_year.gd` | Uusivuosi maailmalla: paikat, lippujen värit ja tähtikirjaimet |
 | `scripts/showpieces.gd` | Vesiputous, maapatteri, perhonen ja lumihiutale, hyrrä, suutari, laskuvarjosoihdut ja roomalaiset kynttilät |
+| `scripts/dragon.gd`, `shaders/dragon.gdshader` | Tekstin kiertävä lohikäärme |
 | `scripts/text_fire.gd`, `shaders/text_fire.gdshader` | Syttyvä ja palava teksti |
 | `scripts/santa.gd` | Joulupukin lento ja vilkutus |
 | `scripts/gifts.gd` | Reestä putoavat lahjat |

@@ -235,6 +235,24 @@ func _init() -> void:
 	_check("the flare stays lit", poured._lights.size() == Fireworks.MAX_LIGHTS and poured._lights[0].has("burn"))
 	poured.free()
 
+	# The dragon comes from below the screen, goes around the text and never jumps.
+	for half: Vector2 in [Vector2(889.0, 500.0), Vector2(350.0, 760.0)]:
+		var way := Dragon.build_way(half, 1.0)
+		var even := true
+		for i in way.size() - 1:
+			even = even and way[i].distance_to(way[i + 1]) < Dragon.STEP * 1.01
+		_check("the way of the dragon has no gaps", even)
+		_check("the dragon comes from below", way[0].y > half.y)
+		var crossings: Array[float] = []
+		for i in way.size() - 1:
+			if way[i].z * way[i + 1].z < 0.0:
+				crossings.append(way[i].x / half.x)
+		_check("the dragon goes around the ends of the text: %s" % [crossings],
+				crossings.size() == 2 and crossings[0] > 0.86 and crossings[1] < -0.86)
+	_check("the dragon brakes but arrives", is_equal_approx(Dragon.progress(1.0), 1.0)
+			and Dragon.progress(1.0) - Dragon.progress(0.99) < Dragon.progress(0.5) - Dragon.progress(0.49))
+	_check("the shader knows the joints", FileAccess.get_file_as_string("res://shaders/dragon.gdshader").contains("JOINTS = %d;" % Dragon.JOINTS))
+
 	# Any number may open the show, but never a dud, nor a burning text without a text.
 	var opener := Fireworks.new()
 	for message: String in ["", "x"]:
@@ -252,7 +270,7 @@ func _init() -> void:
 			_check("at most one opening", due.count(0) <= 1)
 			opened[due.find(0)] = true
 		# -1 is an ordinary rocket; the pieces come after the four shapes.
-		_check("openings: %s" % [opened.keys()], opened.size() == (12 if message else 11)
+		_check("openings: %s" % [opened.keys()], opened.size() == (13 if message else 12)
 				and opened.has(-1) and not opened.has(4 + Showpieces.Piece.DUD)
 				and not opened.has(4 + Showpieces.Piece.SCREEN)
 				and opened.has(4 + Showpieces.Piece.FIRE) == not message.is_empty())

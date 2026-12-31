@@ -11,7 +11,7 @@ render_mode blend_add, unshaded, skip_vertex_transform;
 //   INSTANCE_CUSTOM     start z, velocity z, lifetime, kind + random seed
 //   COLOR               rgb, size
 
-const int KINDS = 27;
+const int KINDS = 28;
 const int LIGHTS = 12;
 const int CRACKLE = 3;
 const int FLASH = 7;
@@ -25,6 +25,8 @@ const int DRIP = 20;
 const int SMOKE = 21;
 // Sparks of the figures of the new year.
 const int FIGURE = 26;
+// The fire that the dragon breathes.
+const int FLAME = 27;
 
 uniform float now;
 uniform vec2 center;
@@ -117,11 +119,12 @@ void vertex() {
 	v_color = vec3(0.0);
 	v_heat = 0.0;
 	v_soft = kind == FLASH ? 1.0 : 0.0;
+	bool flame = kind == FLAME;
 	v_smoke = kind == SMOKE ? 1.0 : 0.0;
 	v_z = 0.0;
 
 	bool dead = life <= 0.0 || age < 0.0 || age > end_age + trail || (v_ball > 0.5 && age > end_age)
-			|| (kind == SMOKE && v_ball < 0.5) || seed > kind_share[kind];
+			|| ((kind == SMOKE || flame) && v_ball < 0.5) || seed > kind_share[kind];
 	// Neither does the layer need what is wholly on the other side of the text. Depth
 	// changes in one direction only, so checking both ends of the trail is enough.
 	float head_z = 0.0;
@@ -156,9 +159,18 @@ void vertex() {
 			// Dark most of the time, with short bright blinks in its own rhythm.
 			glow *= 1.8 * step(0.78, fract(now * (2.6 + 2.0 * seed) + seed * 17.0));
 		}
+		if (flame) {
+			// The cloud swells, grows thin and turns red.
+			size *= 0.35 + 1.5 * f;
+			glow = 0.55 * smoothstep(0.0, 0.08, f) * (1.0 - f) * (1.0 - f);
+			v_smoke = 1.0;
+		}
 		glow /= sqrt(min(kind_share[kind], 1.0));
 		v_heat = 1.0 - smoothstep(0.0, 0.3, f);
 		v_color = COLOR.rgb * glow * near;
+		if (flame) {
+			v_color = mix(v_color * vec3(1.1, 1.5, 2.2), v_color * vec3(1.0, 0.6, 0.4), f);
+		}
 
 		if (kind == SMOKE) {
 			vec3 p = path(p0, v0, k, g, 0.0, head);
