@@ -34,6 +34,7 @@ const CALM_SECONDS := 2.5
 const COUNT_FROM := 10
 const LIGHT_TEXT_AT := BEGIN + 0.05
 const HEARTS_AT := 39.5
+const PIERCED_HEART_AT := 48.0
 const RAINBOWS_AT := 64.5
 # No rockets rise for this long before them.
 const RAINBOWS_BREATH := 3.0
@@ -60,6 +61,7 @@ var _previewing := false
 var _barrage: Barrage
 var _rainbow_waves: RainbowWaves
 var _hearts: HeartsAndSmiles
+var _pierced_heart: PiercedHeart
 var _last := -INF
 # The sky has been calmed for the year rockets that come next.
 var _calmed := false
@@ -72,6 +74,7 @@ func _init(show: Fireworks) -> void:
 	_barrage = Barrage.new(show)
 	_rainbow_waves = RainbowWaves.new(show, _barrage)
 	_hearts = HeartsAndSmiles.new(show, _barrage)
+	_pierced_heart = PiercedHeart.new(show, _barrage)
 	_build_program()
 
 
@@ -203,10 +206,6 @@ func _build_program() -> void:
 		_at(-number, _count.bind(number))
 	_at(-Fireworks.COMET_SECONDS, _comets)
 	_at(0.0, _strike_midnight)
-	# The northern lights are due at every full hour anyway, except in a few time zones.
-	_at(8.0, func() -> void:
-		if not _show.is_aurora_showing():
-			_show.toggle_aurora())
 	_at(9.0, _volley.bind(Shells.Type.PALM, 0.0))
 	_at(13.0, _corkscrews)
 	_at(17.0, _volley.bind(Shells.Type.STROBE, 0.3))
@@ -216,9 +215,14 @@ func _build_program() -> void:
 	_at(35.0, _volley.bind(Shells.Type.CROSSETTE, 0.0))
 	_at(HEARTS_AT, func() -> void:
 		_hearts.launch()
-		_show._next_launch = _show.now + HeartsAndSmiles.SECONDS)
-	_at(49.0, _volley.bind(Shells.Type.SATURN, 0.0))
-	_at(53.0, _corkscrews)
+		# The ordinary rockets wait for the pierced heart too.
+		_show._next_launch = _show.now + PIERCED_HEART_AT - HEARTS_AT + PiercedHeart.SECONDS
+		_show._next_far = INF)
+	_at(PIERCED_HEART_AT, func() -> void:
+		_pierced_heart.launch()
+		_show._next_launch = _show.now + PiercedHeart.SECONDS
+		_show._next_far = INF)
+	_at(PIERCED_HEART_AT + PiercedHeart.SECONDS, _corkscrews)
 	_at(57.0, _volley.bind(Shells.Type.SHELL_OF_SHELLS, 0.3))
 	_at(60.5, _volley.bind(Shells.Type.FISH, 0.0))
 	_at(RAINBOWS_AT - RAINBOWS_BREATH, func() -> void:

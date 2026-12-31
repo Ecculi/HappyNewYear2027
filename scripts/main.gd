@@ -110,6 +110,8 @@ func _ready() -> void:
 	%NewYear.pressed.connect(_fireworks.toggle_new_year)
 	%Hearts.visible = _debug
 	%Hearts.pressed.connect(_fireworks.preview_hearts)
+	%PiercedHeart.visible = _debug
+	%PiercedHeart.pressed.connect(_fireworks.preview_pierced_heart)
 	%RainbowWaves.visible = _debug
 	%RainbowWaves.pressed.connect(_fireworks.preview_rainbow_waves)
 	%Barrage.visible = _debug
@@ -181,7 +183,7 @@ func _update_show_start(delta: float) -> void:
 	_show_start.visible = due
 	var width := get_viewport_rect().size.x
 	var narrow := width < SHOW_START_WIDTH
-	_show_start.text = "Katso uudestaan (4 min)" if _show_seen else "Aloita 2027 ilotulitus show (4 min)"
+	_show_start.text = "Katso uudestaan (kesto 4 min)" if _show_seen else "Aloita 2027 ilotulitus show (kesto 4 min)"
 	_show_start.add_theme_font_size_override("font_size", 15 if narrow else 18)
 	_show_start.reset_size()
 	_show_start.position = Vector2((width - _show_start.size.x) * 0.5, 60.0 if narrow else 8.0)

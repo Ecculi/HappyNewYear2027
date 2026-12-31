@@ -207,7 +207,7 @@ theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("show")
 theme_override_styles/hover = SubResource("show")
 theme_override_styles/pressed = SubResource("show")
-text = "Aloita 2027 ilotulitus show (4 min)"
+text = "Aloita 2027 ilotulitus show (kesto 4 min)"
 
 [node name="Bar" type="VBoxContainer" parent="UI"]
 unique_name_in_owner = true
@@ -290,6 +290,16 @@ size_flags_horizontal = 8
 custom_minimum_size = Vector2(0, 34)
 focus_mode = 0
 text = "Näytä sydämet ja perhoset"
+flat = true
+
+[node name="PiercedHeart" type="Button" parent="UI/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 8
+custom_minimum_size = Vector2(0, 34)
+focus_mode = 0
+text = "Näytä nuoli ja sydän"
 flat = true
 
 [node name="RainbowWaves" type="Button" parent="UI/Bar"]

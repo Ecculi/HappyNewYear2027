@@ -49,6 +49,20 @@ func _init() -> void:
 	aurora.begin(300040.0)
 	aurora.toggle(300041.0)
 	_check("aurora by hand after a start", aurora.advance(300043.0))
+	# The lights fade out for the program of the new year and come back after it.
+	aurora.begin(299000.0)
+	var glows := []
+	for tick in 600:
+		aurora.gives_way = tick >= 200 and tick < 400
+		var visible := aurora.advance(300020.0 + tick * 0.1)
+		if tick in [199, 230, 270, 399, 450]:
+			glows.append(visible)
+	_check("aurora gives way: %s" % [glows], glows == [true, true, false, false, true])
+	aurora.gives_way = true
+	for tick in 100:
+		aurora.advance(300080.0 + tick * 0.1)
+	aurora.toggle(300090.0)
+	_check("aurora by hand during the program", aurora.advance(300092.0))
 	aurora.free()
 
 	for path: String in ["/HappyNewYear2027/wave/", "/wave/index.html"]:
@@ -180,6 +194,14 @@ func _init() -> void:
 	_check("the charge has a limit", main._charge_after(60.0) == 1.0)
 
 	# Every kind of star needs its flight parameters, on both sides.
+	# The arrow points to the right, and the whole flight stays behind the text.
+	var arrow := PiercedHeart.arrow_points(100.0)
+	var arrow_tip := Vector3.ZERO
+	for spark in arrow:
+		if spark.x > arrow_tip.x:
+			arrow_tip = spark
+	_check("arrow of %d sparks" % arrow.size(), is_equal_approx(arrow_tip.x, 50.0) and arrow_tip.y == 0.0
+			and PiercedHeart.DEPTH + PiercedHeart.NEARER < 0.0)
 	var kinds := Fireworks.Kind.size()
 	_check("star kinds", Fireworks.DRAG.size() == kinds and Fireworks.GRAVITY.size() == kinds and Fireworks.TRAIL.size() == kinds)
 	_check("star kinds in the shader", FileAccess.get_file_as_string("res://shaders/stars.gdshader").contains("KINDS = %d;" % kinds))

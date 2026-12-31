@@ -19,14 +19,14 @@ signal giant_burst
 signal candle_popped
 signal screen_struck
 
-enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE }
+enum Kind { PEONY, CHRYSANTHEMUM, WILLOW, CRACKLE, ROCKET, FRAGMENT, EMBER, FLASH, POP, DUST, DRIFT, COMET, SWIRL, SWIRL_DUST, PALM, KAMURO, STEADY, STROBE, FISH, CORKSCREW, DRIP, SMOKE, GLYPH, CASCADE, FLARE, BALL, FIGURE, ARROW }
 enum Shape { NORMAL, HEART, SWIRL, SMILE }
 ## How a rocket flies, which decides how it sounds.
 enum Flight { RISE, DRAWN, SPIRAL }
 
-const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6]
-const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0]
-const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45]
+const DRAG: PackedFloat32Array = [1.6, 1.35, 1.1, 1.6, 0.5, 2.0, 2.4, 1.0, 5.0, 1.8, 1.5, 0.3, 1.1, 1.1, 1.2, 1.3, 1.6, 1.7, 0.9, 0.35, 1.0, 2.0, 3.5, 0.9, 1.2, 0.35, 1.6, 0.25]
+const GRAVITY: PackedFloat32Array = [120.0, 110.0, 105.0, 120.0, 300.0, 480.0, 150.0, 0.0, 120.0, 40.0, 78.0, 52.0, 55.0, 55.0, 130.0, 72.0, 120.0, 45.0, 30.0, 40.0, 190.0, -10.0, 0.0, 300.0, 54.0, 520.0, 120.0, 0.0]
+const TRAIL: PackedFloat32Array = [0.34, 0.5, 1.15, 0.34, 0.22, 0.09, 0.06, 0.01, 0.04, 0.05, 1.3, 0.8, 0.32, 0.05, 1.7, 2.4, 0.45, 0.02, 0.32, 0.5, 0.35, 0.01, 0.12, 0.8, 0.5, 0.2, 0.45, 0.02]
 
 const CAMERA_DISTANCE := 1400.0
 # A star that has come this much closer to the viewer than its burst looks e times brighter.
@@ -580,6 +580,7 @@ func _process(delta: float) -> void:
 	_update_crackles()
 	_update_color_changes()
 	_pools.trim(now)
+	_aurora.gives_way = _midnight.is_active(clock.call())
 	_sky_material.set_shader_parameter("aurora_on", running and _aurora.advance(clock.call()))
 	if running:
 		_snow.advance(clock.call())
@@ -718,6 +719,13 @@ func preview_hearts() -> void:
 	if running:
 		_volleys.clear()
 		_midnight.preview(clock.call(), Midnight.HEARTS_AT - 0.5)
+
+
+## For testing: the heart and the arrow in the program, right now.
+func preview_pierced_heart() -> void:
+	if running:
+		_volleys.clear()
+		_midnight.preview(clock.call(), Midnight.PIERCED_HEART_AT - 0.5)
 
 
 ## For testing: the waves of rainbow shells in the program, right now.
@@ -1246,12 +1254,7 @@ func _burst_charged(at: Vector3, charge: float) -> void:
 ## The colour and the size are drawn when they are not given; `power` is how strongly it
 ## lights the sky and sounds.
 func _burst_heart(at: Vector3, color := Color.TRANSPARENT, size := 0.0, power := 1.0) -> void:
-	var outline := Curve2D.new()
-	for i in 121:
-		var a := TAU * i / 120.0
-		outline.add_point(Vector2(
-				16.0 * pow(sin(a), 3.0),
-				-(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) - 2.5) / 16.0)
+	var outline := heart_outline()
 	if color == Color.TRANSPARENT:
 		color = [Color(1.0, 0.12, 0.2), Color(1.0, 0.22, 0.5)].pick_random()
 	if size == 0.0:
@@ -1270,6 +1273,17 @@ func _burst_heart(at: Vector3, color := Color.TRANSPARENT, size := 0.0, power :=
 			_star(Kind.PEONY, at, v, 2.8, color, lerpf(1.0, 1.5, minf(size, 1.0)))
 	_flash(at, color, color, 1.2, power)
 	shell_burst.emit(power, 1.0 - at.z / 600.0)
+
+
+## About one unit from the middle to each side.
+static func heart_outline() -> Curve2D:
+	var outline := Curve2D.new()
+	for i in 121:
+		var a := TAU * i / 120.0
+		outline.add_point(Vector2(
+				16.0 * pow(sin(a), 3.0),
+				-(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a)) - 2.5) / 16.0)
+	return outline
 
 
 ## A smiling face: a round outline, two eyes and a smile. Like the heart, all stars

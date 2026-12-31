@@ -16,9 +16,14 @@ const FRAMES_PER_PICTURE := 2
 # Displays started and hidden by hand appear and vanish quickly.
 const MANUAL_FADE_IN := 3.0
 const HIDE_SECONDS := 1.5
+# They make way for the program of the new year, and come back slowly after it.
+const GIVE_WAY_SECONDS := 6.0
+const RETURN_SECONDS := 12.0
 
 ## Four independent smooth noises in one tiling texture for the smoke of the sky.
 var noise_map := _build_noise()
+## The sky belongs to something else for now, so the lights fade out until it is over.
+var gives_way := false
 
 var _material := ShaderMaterial.new()
 var _canvas := ColorRect.new()
@@ -37,6 +42,9 @@ var _manual_start := 0.0
 var _manual_display := 0
 var _hiding := false
 var _hide_gain := 1.0
+var _way_gain := 1.0
+# Started by hand while the lights should give way: then they show all the same.
+var _insists := false
 var _skipped_period := -1
 var _first_period := 0
 var _last_clock := 0.0
@@ -70,6 +78,7 @@ func layout(view: Vector2, sharpness := 1.0) -> void:
 ## Call when a show starts.
 func begin(clock: float) -> void:
 	_manual = false
+	_insists = false
 	_hiding = false
 	_hide_gain = 1.0
 	_first_period = ceili((clock + DARK_START) / PERIOD)
@@ -95,6 +104,7 @@ func advance(clock: float) -> bool:
 		return false
 	var delta := clampf(clock - _last_clock, 0.0, 0.1)
 	_last_clock = clock
+	_way_gain = move_toward(_way_gain, 0.0 if gives_way else 1.0, delta / (GIVE_WAY_SECONDS if gives_way else RETURN_SECONDS))
 	var period := floori(clock / PERIOD)
 	if _hiding:
 		_hide_gain -= delta / HIDE_SECONDS
@@ -113,6 +123,8 @@ func advance(clock: float) -> bool:
 		_display = display
 		_choose_look(display)
 	var level := _hide_gain * smoothstep(0.0, fade_in, age) * (1.0 - smoothstep(_duration - FADE_OUT, _duration, age))
+	if not _insists:
+		level *= smoothstep(0.0, 1.0, _way_gain)
 	if level <= 0.0:
 		stop()
 		return false
@@ -141,6 +153,7 @@ func toggle(clock: float) -> void:
 		_hiding = true
 		return
 	_manual = true
+	_insists = gives_way
 	_manual_start = clock
 	_manual_display = randi()
 	_hiding = false
@@ -151,6 +164,7 @@ func toggle(clock: float) -> void:
 ## up in the middle.
 func _end_manual(period: int) -> void:
 	_manual = false
+	_insists = false
 	_hiding = false
 	_hide_gain = 1.0
 	_skipped_period = period

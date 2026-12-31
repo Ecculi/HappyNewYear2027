@@ -50,7 +50,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   aikana raketteja nousee yhä tiheämmin. Viimeiset kymmenen sekuntia lasketaan tähdistä
   tehdyin numeroin, jotka vajoavat palaessaan, ja keskiyöllä räjähdyksen kipinät
   kokoontuvat uudeksi vuosiluvuksi. Sitä seuraa parin minuutin loppuhuipennus,
-  jossa aukeaa yhtä aikaa erivärisiä sydämiä, hymynaamoja ja perhosia sekaisin. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli neljästi
+  jossa aukeaa yhtä aikaa erivärisiä sydämiä, hymynaamoja ja perhosia sekaisin. Heti niiden jälkeen aukeaa suuri sydän, jonka läpi lentää nuolen muotoinen raketti. Myöhemmin sateenkaaren väriset pommit pyyhkäisevät taivaan yli neljästi
   edestakaisin, joka kerta lähempänä: ensin hyvin kaukana ja lopuksi tekstin edessä,
   ja lopuksi minuutin mittainen hurja rakettitykitys: satoja raketteja viuhkoina, pyyhkäisyinä,
   ristituleen ja riveinä, koko ajan kiihtyen viimeiseen jättiräjähdykseen asti,
@@ -65,8 +65,8 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
   valkoinen nappi, joka näyttää vuodenvaihteen uudestaan alusta. Painettuna se muuttuu
   harmaaksi. Saman ohjelman käynnistää ylhäällä keskellä nappi **Aloita 2027 ilotulitus
-  show (4 min)**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman
-  ajan. Kun ohjelman on nähnyt, napissa lukee **Katso uudestaan (4 min)**.
+  show (kesto 4 min)**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman
+  ajan. Kun ohjelman on nähnyt, napissa lukee **Katso uudestaan (kesto 4 min)**.
 - Ohjelman aikana alareunassa täyttyy ohut kultainen viiva, ja vasemmassa alakulmassa näkyy
   jäljellä oleva aika. Aika häviää ja viiva himmenee, kun hiireen tai näyttöön ei kosketa.
   Ohjelman lopuksi taivas pimenee hetkeksi ennen tavallista ilotulitusta.
@@ -85,7 +85,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 - Joka viides minuutti taivaalla tapahtuu jotain: vuorotellen syttyvät hitaasti
   revontulet (0, 10, 20, …) ja alkaa hiljainen lumisade (5, 15, 25, …). Kumpikin
   kestää 1–2 minuuttia. Satunnaisesti, keskimäärin joka neljännellä kerralla, ne
-  tulevat yhtä aikaa.
+  tulevat yhtä aikaa. Vuodenvaihteen ohjelman ajaksi revontulet häipyvät.
 - Lumisateessa lunta kertyy kirjainten päälle ja reikiin, ja se sulaa sateen jälkeen.
 - Osa kipinöistä kimpoilee kirjaimista ja jää hehkumaan niiden päälle ja koloihin.
 - Joulupukki lentää tekstin yläpuolelta 45–90 sekunnin välein ja vilkuttaa.
@@ -100,7 +100,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
 Esityksen aikana näkyvät vain kaiutin, tekstin pudotusnappi ja vuodenvaihteen jälkeen ohjelman uusintanapit. Lisää osoitteeseen `?debug` ennen `#`-merkkiä, niin yläreunaan
 tulevat linkin kopiointi, mykistys ja uusi teksti sekä testinapit: yksi laukaisee ja piilottaa
 revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vuodenvaihteen
-ohjelman, sen sydämet, hymynaamat ja perhoset, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
+ohjelman, sen sydämet, hymynaamat ja perhoset, nuolen lävistämän sydämen, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
 roomalaiset kynttilät, ruutuun osuvan raketin, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
 **Simuloi vuotta 2027** aloittaa esityksen alusta niin kuin vuosi olisi jo vaihtunut ja
@@ -137,6 +137,7 @@ Muokkaus ja ajo editorissa onnistuvat kummallakin.
 | `scripts/shells.gd` | Erikoispommit |
 | `scripts/midnight.gd` | Vuodenvaihteen lähtölaskenta ja loppuhuipennus |
 | `scripts/hearts_and_smiles.gd` | Vuodenvaihteen sydämet, hymynaamat ja perhoset |
+| `scripts/pierced_heart.gd` | Vuodenvaihteen sydän, jonka läpi nuoli lentää |
 | `scripts/rainbow_waves.gd` | Vuodenvaihteen neljä sateenkaariaaltoa |
 | `scripts/barrage.gd` | Vuodenvaihteen päättävä minuutin rakettitykitys |
 | `scripts/fortunes.gd` | Uuden vuoden ennustukset: emojit ja laskuvarjot |
