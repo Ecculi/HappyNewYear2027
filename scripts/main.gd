@@ -24,6 +24,8 @@ var _message := ""
 # Whether the viewer has seen the end of the program of the new year.
 var _show_seen := false
 var _greeting := ""
+# Index in Languages.ALL.
+var _language := 0
 var _bar_timer := 0.0
 var _debug := false
 var _pressing := false
@@ -82,8 +84,8 @@ func _ready() -> void:
 	_fireworks.dragon_roared.connect(_sounds.roar)
 	if ShareLink.is_wave_page():
 		_fireworks.use_wave_page()
-		# The engine replaces the title of the page when it starts.
-		get_window().title = "Wave Company – Hyvää uutta vuotta 2027"
+	# The exported page cannot know the year.
+	get_window().title = ("Wave Company – " if _fireworks.wave_page else "") + "Hyvää uutta vuotta %d" % _fireworks.celebrated_year()
 	_add_flags()
 	_prompt.resized.connect(_fit_prompt)
 	_fit_prompt()
@@ -169,7 +171,7 @@ func _process(delta: float) -> void:
 	if _bar.visible:
 		_aurora.text = "Piilota revontulet" if _fireworks.is_aurora_showing() else "Näytä revontulet"
 		_snow.text = "Piilota lumisade" if _fireworks.is_snowing() else "Näytä lumisade"
-		%NewYear.text = "Palaa nykyhetkeen" if _fireworks.is_new_year_simulated() else "Simuloi vuotta 2027"
+		%NewYear.text = "Palaa nykyhetkeen" if _fireworks.is_new_year_simulated() else "Simuloi vuotta %d" % _fireworks.year_to_simulate()
 		var target := 1.0 if _bar_timer > 0.0 else 0.0
 		_bar.modulate.a = move_toward(_bar.modulate.a, target, delta * 2.5)
 
@@ -184,7 +186,7 @@ func _update_show_start(delta: float) -> void:
 	_show_start.visible = due
 	var width := get_viewport_rect().size.x
 	var narrow := width < SHOW_START_WIDTH
-	_show_start.text = "Katso uudestaan (kesto 4 min)" if _show_seen else "Aloita 2027 ilotulitus show (kesto 4 min)"
+	_show_start.text = "Katso uudestaan (kesto 4 min)" if _show_seen else "Aloita %d ilotulitus show (kesto 4 min)" % _fireworks.celebrated_year()
 	_show_start.add_theme_font_size_override("font_size", 15 if narrow else 18)
 	_show_start.reset_size()
 	_show_start.position = Vector2((width - _show_start.size.x) * 0.5, 60.0 if narrow else 8.0)
@@ -294,12 +296,14 @@ func _add_flags() -> void:
 
 
 func _choose_language(index: int) -> void:
+	_language = index
 	var language := Languages.ALL[index]
+	var greeting: String = language.greeting % _fireworks.celebrated_year()
 	_title.text = language.title
 	# The greeting is a finished text; it changes with the language until it is edited.
 	if _edit.text == _greeting:
-		_edit.text = language.greeting
-	_greeting = language.greeting
+		_edit.text = greeting
+	_greeting = greeting
 	if _edit.has_focus():
 		_select_greeting()
 	_start.text = language.start
@@ -330,6 +334,8 @@ func _show_prompt() -> void:
 	_apply_quality()
 	_prompt.show()
 	_edit.text = _message
+	# The year may have changed during the show.
+	_choose_language(_language)
 	_on_text_changed()
 	# On phones focusing here would pop up the keyboard uninvited.
 	if not DisplayServer.is_touchscreen_available():

@@ -136,6 +136,23 @@ func _init() -> void:
 		_check("simulated new year from %d" % offset, midnight.can_replay(later) and midnight._year == 2027
 				and later - strike < Midnight.END + Midnight.REST_SECONDS + 86400.0)
 	_check("nothing to simulate in the new year", Midnight.days_until_over(strike + 7200.0, show.time_zone) == 0)
+	# Every year works the same way, also in a show that stays open from one to the next.
+	midnight.begin(strike + 7200.0)
+	for year in [2028, 2029, 2030, 2037, 2039, 2100]:
+		var next := Midnight.start_of(year) - show.time_zone
+		show.clock = func() -> float: return next - 86400.0 * 30
+		midnight.advance(next - 86400.0 * 30)
+		_check("on to %d" % year, midnight._year == year and midnight.is_counting(next - 3.0)
+				and show.celebrated_year() == year and show.year_to_simulate() == year)
+		show.clock = func() -> float: return next + 7200.0
+		midnight.advance(next + 7200.0)
+		_check("after the start of %d" % year, midnight._year == year and midnight.can_replay(next + 7200.0)
+				and show.celebrated_year() == year and show.year_to_simulate() == year + 1)
+		var days := Midnight.days_until_over(next + 7200.0, show.time_zone, year + 1)
+		_check("days to %d: %d" % [year + 1, days], days == (366 if year == 2028 else 365))
+	show.clock = Time.get_unix_time_from_system
+	for language in Languages.ALL:
+		_check("the year in " + language.name, "2031" in language.greeting % 2031 and "202" not in language.greeting)
 	midnight.begin(strike - 60.0)
 	_check("replay only after the program", not midnight.can_replay(strike - 60.0)
 			and not midnight.can_replay(strike + 60.0) and midnight.can_replay(strike + Midnight.END + Midnight.REST_SECONDS + 1.0))

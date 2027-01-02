@@ -112,7 +112,7 @@ var wave_page := false
 ## Wall clock in seconds; replaceable for tests.
 var clock: Callable = Time.get_unix_time_from_system
 ## Offset of the local time from UTC in seconds; full hours follow local time.
-var time_zone: float = Time.get_time_zone_from_system().bias * 60.0
+var time_zone := _system_time_zone()
 var now := 0.0
 
 # The clock that the simulated new year replaced; see toggle_new_year.
@@ -654,6 +654,7 @@ func _check_minute() -> void:
 	if minute == _minute:
 		return
 	_minute = minute
+	_follow_time_zone()
 	# A tab that was asleep over the strike must not fire late.
 	if fposmod(clock.call(), 60.0) < 1.0:
 		if _is_full_hour(clock.call()):
@@ -673,6 +674,20 @@ func _check_minute() -> void:
 				_next_launch = now + Salvo.SECONDS)
 
 
+static func _system_time_zone() -> float:
+	return Time.get_time_zone_from_system().bias * 60.0
+
+
+## Summer time may begin or end while the show is open.
+func _follow_time_zone() -> void:
+	if clock != Callable(Time, "get_unix_time_from_system") or _midnight.is_previewing():
+		return
+	var current := _system_time_zone()
+	if current != time_zone:
+		time_zone = current
+		_midnight.begin(clock.call())
+
+
 func _is_full_hour(time: float) -> bool:
 	return posmod(floori((time + time_zone) / 60.0 + 0.01), 60) == 0
 
@@ -685,6 +700,17 @@ func preview_hour() -> void:
 		_launch_comet(COMET_SECONDS, side)
 	_next_launch = now + COMET_SECONDS + PAUSE_AFTER_HOUR
 	_later(COMET_SECONDS, _burst_hour)
+
+
+## The year that is celebrated now: the one that begins next, or from the new year to the
+## summer the one that began last.
+func celebrated_year() -> int:
+	return Midnight.nearest_year(clock.call() + time_zone)
+
+
+## The year whose beginning toggle_new_year shows: the next one once the program is over.
+func year_to_simulate() -> int:
+	return celebrated_year() + (1 if _midnight.can_replay(clock.call()) else 0)
 
 
 ## Whether the new year has come and its program is over.
@@ -702,7 +728,7 @@ func is_replaying_midnight() -> bool:
 	return running and _midnight.is_previewing()
 
 
-## For testing: starts the show again as if the new year had already come, or back in the
+## For testing: starts the show again as if the next new year had already come, or back in the
 ## present. The clock moves by whole days, so the time of day stays the same.
 func toggle_new_year() -> void:
 	if not running:
@@ -712,7 +738,7 @@ func toggle_new_year() -> void:
 		_real_clock = Callable()
 	else:
 		var real := clock
-		var shift := Midnight.days_until_over(real.call(), time_zone) * 86400.0
+		var shift := Midnight.days_until_over(real.call(), time_zone, year_to_simulate()) * 86400.0
 		_real_clock = real
 		clock = func() -> float: return real.call() + shift
 	stop()

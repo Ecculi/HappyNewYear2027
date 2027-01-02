@@ -11,7 +11,8 @@ import re
 import sys
 from pathlib import Path
 
-TITLE = "Wave Company – Hyvää uutta vuotta 2027"
+# The game adds the year when it starts.
+TITLE = "Wave Company – Hyvää uutta vuotta"
 
 
 def replace_once(pattern, replacement, page):

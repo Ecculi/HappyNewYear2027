@@ -1,8 +1,11 @@
-# Hyvää uutta vuotta 2027
+# Hyvää uutta vuotta
 
 Selaimessa toimiva ilotulitustervehdys (Godot 4.7, GDScript). Kirjoita teksti, niin
 ilotulitus paljastaa sen mustana siluettina. Edessä räjähtävien rakettien pallot
 osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotulitus.
+
+Sama sivu toimii joka uusivuosi ilman päivittämistä: juhlittava vuosi lasketaan katsojan
+kellosta. Heinäkuun alkupäivistä lähtien se on seuraava vuosi, sitä ennen kuluva.
 
 - Aloitusnäytön kieli vaihtuu lipusta: suomi, ruotsi, englanti, puola, viro, norja,
   tanska, saksa, ranska, espanja tai ukraina.
@@ -62,12 +65,12 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   Raketit lentävät samalla tavalliseen tapaan. Kun varjon ampuu alas omalla raketilla,
   taivaalta arvotaan uusi tilalle.
 - Lopuksi neljä rakettia nousee peräkkäin, ja kukin räjähtää yhdeksi uuden vuosiluvun
-  numeroksi: 2, 0, 2 ja 7. Numeroiden kipinät alkavat heti vajota alas.
+  numeroksi, esimerkiksi 2, 0, 2 ja 8. Numeroiden kipinät alkavat heti vajota alas.
   Ohjelman jälkeen vuosilukuraketit nousevat uudestaan kahden minuutin välein.
 - Kun vuosi on vaihtunut ja ohjelma on ohi, oikeaan yläkulmaan kaiuttimen viereen ilmestyy
   valkoinen nappi, joka näyttää vuodenvaihteen uudestaan alusta. Painettuna se muuttuu
-  harmaaksi. Saman ohjelman käynnistää ylhäällä keskellä nappi **Aloita 2027 ilotulitus
-  show (kesto 4 min)**, joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman
+  harmaaksi. Saman ohjelman käynnistää ylhäällä keskellä nappi **Aloita 2028 ilotulitus
+  show (kesto 4 min)** (vuosi vaihtuu itsestään), joka himmenee, kun hiireen tai näyttöön ei kosketa, ja on piilossa ohjelman
   ajan. Kun ohjelman on nähnyt, napissa lukee **Katso uudestaan (kesto 4 min)**.
 - Ohjelman aikana alareunassa täyttyy ohut kultainen viiva, ja vasemmassa alakulmassa näkyy
   jäljellä oleva aika. Aika häviää ja viiva himmenee, kun hiireen tai näyttöön ei kosketa.
@@ -80,7 +83,7 @@ osuvat kirjaimiin ja hajoavat sirpaleiksi. Ilman tekstiä näkyy pelkkä ilotuli
   kirjain putoaa, kun se on sammunut. Teksti palaa ohjelman jälkeen.
 - Uudenvuodenaattona juhlitaan myös muualla: kun vuosi vaihtuu jossain päin maailmaa,
   raketit räjähtävät lipun väreissä ja tähdet kirjoittavat paikan nimen ja uuden vuosiluvun,
-  esimerkiksi TOKYO 2027. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
+  esimerkiksi TOKYO 2028. Paikkoja on 32 Kiritimatista Pago Pagoon. Myöhemmin
   tullut näkee viimeisimmän paikan kerran, jos vaihtumisesta on alle tunti.
 - Joka 12. minuutti (0, 12, 24, …) taivaalle nousee puna-vihreiden ja pinkki-oranssien
   rakettien sarja syvänsinistä taustaa vasten.
@@ -105,7 +108,7 @@ revontulet, toinen lumisateen, ja muut näyttävät tasatunnin räjähdyksen, vu
 ohjelman, sen sydämet, hymynaamat ja perhoset, nuolen lävistämän sydämen, sateenkaariaallot, rakettitykityksen ja sen lopun, ennustukset, vuosilukuraketit, maailman uudenvuoden, 12 minuutin raketit, kierreraketit, hymynaaman, vesiputouksen, maapatterin,
 perhosen tai lumihiutaleen, hyrrän, suutarin, palavan tekstin, laskuvarjosoihdut,
 roomalaiset kynttilät, ruutuun osuvan raketin, lohikäärmeen, tuhat kukkaa, väriä vaihtavat pommit vuorotellen ja joulupukin.
-**Simuloi vuotta 2027** aloittaa esityksen alusta niin kuin vuosi olisi jo vaihtunut ja
+**Simuloi vuotta …** aloittaa esityksen alusta niin kuin seuraava vuosi olisi jo vaihtunut ja
 ohjelma ohi: kello siirtyy kokonaisia päiviä eteenpäin, joten kellonaika pysyy samana.
 Sama nappi palauttaa nykyhetkeen.
 Editorista ajettaessa napit näkyvät aina.

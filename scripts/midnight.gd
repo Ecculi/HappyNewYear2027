@@ -88,9 +88,9 @@ static func start_of(year: int) -> float:
 
 
 ## Whole days from this moment to the first one at the same time of day when the program
-## of the new year is over; 0 if it already is.
-static func days_until_over(clock: float, time_zone: float) -> int:
-	var over := start_of(nearest_year(clock + time_zone)) - time_zone + END + REST_SECONDS
+## of the new year is over; 0 if it already is. Without a `year` it is the nearest one.
+static func days_until_over(clock: float, time_zone: float, year := nearest_year(clock + time_zone)) -> int:
+	var over := start_of(year) - time_zone + END + REST_SECONDS
 	return maxi(ceili((over - clock) / 86400.0), 0)
 
 
@@ -159,6 +159,9 @@ func pace(clock: float) -> float:
 
 
 func advance(clock: float) -> void:
+	# A show that is left open goes on to the next new year.
+	if not _previewing and nearest_year(clock + _show.time_zone) != _year:
+		begin(clock)
 	var t := age(clock)
 	if _previewing and t >= END + REST_SECONDS:
 		begin(clock)

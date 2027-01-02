@@ -17,7 +17,7 @@ func _init() -> void:
 
 func _text() -> String:
 	const LINE := "\n\n----------------------------------------------------------------\n\n"
-	var text := "Hyvää uutta vuotta 2027\nhttps://github.com/Ecculi/HappyNewYear2027\n\n"
+	var text := "Hyvää uutta vuotta\nhttps://github.com/Ecculi/HappyNewYear2027\n\n"
 	text += FileAccess.get_file_as_string("res://LICENSE").strip_edges()
 	text += LINE + "Noto Emoji font\n  Copyright 2013 Google LLC\n  License: OFL-1.1"
 	text += LINE + "This page is made with Godot Engine (https://godotengine.org)\n\n"
